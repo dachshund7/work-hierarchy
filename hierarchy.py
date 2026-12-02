@@ -951,13 +951,17 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
 def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
     """Add inherited lyricists (see inherited_lyricists) to lyricist and _lyricistsort.
 
-    Picard writes no IDs for lyricists, so a lyricist already in the tag by
-    name is not added again: a track of two numbers, only one crediting
-    Schikaneder, has him once, and tags written again get nothing twice.
-    Other values are left as they are.
+    Picard writes no IDs for lyricists, so each is added once by name, and
+    not when it's in the tag already: a track of two numbers, only one
+    crediting Schikaneder, has him once, and tags written again get nothing
+    twice. Other values are left as they are.
     """
     present = set(metadata.getall("lyricist"))
-    extra = [artist for artist in inherited_lyricists(segments) if artist.name not in present]
+    extra = []
+    for artist in inherited_lyricists(segments):
+        if artist.name not in present:
+            present.add(artist.name)
+            extra.append(artist)
     if not extra:
         return
     _add_artists(metadata, "lyricist", "~lyricistsort", extra)

@@ -1829,6 +1829,26 @@ def test_lyricists_already_tagged_are_not_added_again():
     assert metadata["~lyricistsort"] == ["Schikaneder, Emanuel"]
 
 
+def test_lyricists_of_the_same_name_are_added_once():
+    # Two librettists MusicBrainz tells apart, for the numbers of two
+    # operas in one track, but Picard writes only their names
+    works = {
+        f"t{n}": work(f"t{n}", f"Opera {n}", lyricists=[Artist(f"l{n}", "Librettist")])
+        for n in (1, 2)
+    }
+    numbers = [
+        work(f"n{n}", f"Opera {n}: No. 1", parents=[link(f"t{n}", f"Opera {n}")], languages=["ita"])
+        for n in (1, 2)
+    ]
+    segments = resolve(performed(*numbers), works).segments
+    assert len(inherited_lyricists(segments)) == 2
+    metadata = FakeMetadata()
+
+    apply_lyricist_tags(metadata, segments)
+
+    assert metadata == {"lyricist": ["Librettist"], "~lyricistsort": ["Librettist"]}
+
+
 def test_lyricists_without_a_sort_name_are_sorted_by_name():
     unnamed = Artist("x", "Librettist")
     opera = {"t": work("t", "Opera", lyricists=[unnamed])}
