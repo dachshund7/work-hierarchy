@@ -55,6 +55,12 @@ JSON_TAG = "work_hierarchy"
 
 MOVEMENT_TAGS = ("movement", "movementnumber", "movementtotal", "showmovement")
 
+#: Script variable, "%_workid%" in tagger scripts, holding the MusicBrainz
+#: IDs of the works the work tag names, by which tracks are grouped (see
+#: _work_index). musicbrainz_workid has the performed works' instead: for a
+#: number of "Die Zauberflöte, K. 620", the number's, not the opera's.
+WORK_ID_VARIABLE = "~workid"
+
 #: Tag holding when the recording was made, e.g. "1937-11-08/1938-03-08".
 RECORDING_DATE_TAG = "recordingdate"
 
@@ -450,6 +456,9 @@ class StandardTags:
     movement: str | None
     movementnumber: int | None
     movementtotal: int | None
+    #: The IDs of the works in ``work``; none for a work read from titles,
+    #: which isn't one on MusicBrainz (see title_tags).
+    work_ids: tuple[str, ...] = ()
 
 
 def performances(
@@ -611,14 +620,17 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
     miser"), the performed work last, by its excerpt if it has one. Several
     works in one track are combined ("Passepied I / Passepied II"). The
     movement number is the first one's, and left out of the movement tag.
+
+    Each work is named once, with its ID, so the IDs match the names one for
+    one: two works with one title, such as Gounod's "Ave Maria" and
+    Vavilov's in a medley, are both named.
     """
-    work_titles: list[str] = []
+    works: dict[str, str] = {}
     movements: dict[str, list[tuple[tuple[Node, ...], str]]] = {}
     first_movement: Segment | None = None
     for segment in segments:
         work = segment.path[segment.work_index]
-        if work.title not in work_titles:
-            work_titles.append(work.title)
+        works.setdefault(work.id, work.title)
         if segment.work_index < len(segment.path) - 1:
             levels = segment.path[segment.work_index + 1 : -1]
             name = segment.excerpt or segment.performed.name
@@ -627,12 +639,13 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
                 first_movement = segment
 
     if first_movement is None:
-        return StandardTags(tuple(work_titles), None, None, None)
+        return StandardTags(tuple(works.values()), None, None, None, tuple(works))
     return StandardTags(
-        work=tuple(work_titles),
+        work=tuple(works.values()),
         movement=" / ".join(_movement_text(group) for group in movements.values()),
         movementnumber=first_movement.performed.number,
         movementtotal=first_movement.path[-2].part_total,
+        work_ids=tuple(works),
     )
 
 
@@ -737,7 +750,8 @@ def apply_tags(
     Tags that do not apply are deleted so stale values are removed from files.
     The work_hierarchy tag only describes the works MusicBrainz links, so a
     work and movement read from titles instead (see title_tags) only go in
-    the standard tags. Composers are added as apply_composer_tags describes.
+    the standard tags, and the work has no ID for the _workid variable.
+    Composers are added as apply_composer_tags describes.
     """
     segments = with_excerpts(segments, recording_title)
     from_titles = title_tags(segments, recording_title)
@@ -747,7 +761,7 @@ def apply_tags(
     else:
         metadata.delete(JSON_TAG)
         if from_titles is None:
-            for name in MOVEMENT_TAGS:
+            for name in (*MOVEMENT_TAGS, WORK_ID_VARIABLE):
                 metadata.delete(name)
         else:
             _write_standard_tags(metadata, from_titles)
@@ -756,6 +770,10 @@ def apply_tags(
 
 def _write_standard_tags(metadata: MetadataLike, tags: StandardTags) -> None:
     metadata["work"] = list(tags.work)
+    if tags.work_ids:
+        metadata[WORK_ID_VARIABLE] = list(tags.work_ids)
+    else:
+        metadata.delete(WORK_ID_VARIABLE)
     values = {
         "movement": tags.movement,
         "movementnumber": tags.movementnumber,

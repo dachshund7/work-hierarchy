@@ -304,12 +304,12 @@ def test_later_processors_see_the_complete_tags(picard_env):
 
 def test_tagger_scripts_see_the_new_tags(picard_env):
     web = picard_env.web
-    enable_script(picard_env.settings, "$set(comment,%work% | %movement%)")
+    enable_script(picard_env.settings, "$set(comment,%work% | %movement% | %_workid%)")
     album = start_album_load(load_fixture("bach_keyboard_suites"))
     web.serve()
 
     assert track(album, 1, 4).metadata["comment"] == (
-        "Ouvertüre nach französischer Art h-Moll, BWV 831 | Passepied I / Passepied II"
+        f"Ouvertüre nach französischer Art h-Moll, BWV 831 | Passepied I / Passepied II | {BWV_831}"
     )
 
 

@@ -25,5 +25,6 @@ work it's an arrangement of, if it is one, what its other names are, as in
 
 Requires "Use track relationships" in Options > Metadata. The original values
 of `work` and `musicbrainz_workid` are kept in the `_recording_work` and
-`_recording_workid` script variables.
+`_recording_workid` script variables, and `_workid` has the MusicBrainz ID
+of the work in `work`, for grouping tracks.
 """

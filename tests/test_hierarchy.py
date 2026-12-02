@@ -11,6 +11,7 @@ from hierarchy import (
     MAX_DEPTH,
     MOVEMENT_TAGS,
     RECORDING_DATE_TAG,
+    WORK_ID_VARIABLE,
     Artist,
     Performance,
     StandardTags,
@@ -447,7 +448,9 @@ def test_songs_a_soundtrack_uses_are_works_of_their_own():
     segments = resolve(
         performed(ALL_WORKS[YELLOW_LEDBETTER]), {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]}
     ).segments
-    assert standard_tags(segments) == StandardTags(("Yellow Ledbetter",), None, None, None)
+    assert standard_tags(segments) == StandardTags(
+        ("Yellow Ledbetter",), None, None, None, work_ids=(YELLOW_LEDBETTER,)
+    )
 
 
 def test_songs_a_soundtrack_uses_lose_their_movement_tags():
@@ -639,7 +642,9 @@ def test_a_part_with_its_own_catalogue_number_is_the_work():
 
 
 def test_a_whole_part_with_its_own_catalogue_number_is_not_a_movement():
-    assert wtc_tags(BWV_846) == StandardTags((BWV_846.title,), None, None, None)
+    assert wtc_tags(BWV_846) == StandardTags(
+        (BWV_846.title,), None, None, None, work_ids=(BWV_846.id,)
+    )
     # Unless it has no parts, like a movement with a number of its own
     without_parts = dataclasses.replace(BWV_846, parts=())
     tags = wtc_tags(without_parts)
@@ -767,7 +772,11 @@ def test_a_part_that_arranges_a_whole_work_is_the_work():
     assert (resolution.arranged, resolution.whole) == (frozenset(), {BV_B_27_3})
     assert [s.work_index for s in resolution.segments] == [1]
     assert standard_tags(resolution.segments) == StandardTags(
-        ("Nun komm' der Heiden Heiland, BWV 659, BV B 27/3",), None, None, None
+        ("Nun komm' der Heiden Heiland, BWV 659, BV B 27/3",),
+        None,
+        None,
+        None,
+        work_ids=(BV_B_27_3,),
     )
     part = json.loads(to_json(resolution.segments))["segments"][0]["path"][1]
     assert part["arrangement_of"]["id"] == BWV_659_2
@@ -928,6 +937,41 @@ def test_apply_tags():
     assert metadata.deleted == set()
 
 
+def test_workid_variable_has_the_ids_of_the_works():
+    # The suite's, though musicbrainz_workid has its two movements'
+    metadata = FakeMetadata()
+    segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
+    apply_tags(metadata, segments)
+    assert metadata[WORK_ID_VARIABLE] == ["13c7fae5-83ee-4a34-be2f-efbf7a0e6639"]
+
+    # Several works, in the order of the work tag
+    songs = performed(work("d328", "Erlkönig, D. 328"), work("d257", "Heidenröslein, D. 257"))
+    apply_tags(metadata, resolve(songs, {}).segments)
+    assert (metadata["work"], metadata[WORK_ID_VARIABLE]) == (
+        ["Erlkönig, D. 328", "Heidenröslein, D. 257"],
+        ["d328", "d257"],
+    )
+
+    # One for each, though two works have the same title
+    medley = performed(work("gounod", "Ave Maria"), work("vavilov", "Ave Maria"))
+    apply_tags(metadata, resolve(medley, {}).segments)
+    assert (metadata["work"], metadata[WORK_ID_VARIABLE]) == (
+        ["Ave Maria", "Ave Maria"],
+        ["gounod", "vavilov"],
+    )
+
+    # A work read from a title isn't one on MusicBrainz
+    prelude = work("p", "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude")
+    apply_tags(metadata, resolve(performed(prelude), {}).segments)
+    assert metadata["work"] == ["Suite for Cello Solo no. 1 in G major, BWV 1007"]
+    assert WORK_ID_VARIABLE in metadata.deleted
+
+    # Nor is there one without works
+    metadata[WORK_ID_VARIABLE] = ["stale"]
+    apply_tags(metadata, [], "Yesterday")
+    assert WORK_ID_VARIABLE in metadata.deleted
+
+
 def test_apply_tags_without_movement_removes_movement_tags():
     metadata = FakeMetadata()
     apply_tags(metadata, resolve(performed(work("s", "Erlkönig")), {}).segments)
@@ -944,6 +988,7 @@ def test_apply_tags_without_works_removes_tags_but_keeps_work():
         "movementnumber",
         "movementtotal",
         "showmovement",
+        WORK_ID_VARIABLE,
     }
 
 

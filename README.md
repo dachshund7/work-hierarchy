@@ -194,6 +194,13 @@ The rules:
   recording performs. Picard's original `work` and `musicbrainz_workid` values
   are kept in the `_recording_work` and `_recording_workid` script variables,
   as with Work & Movement.
+- The `_workid` script variable has the MusicBrainz IDs of the works in
+  `work`, one for each and in the same order: the suite's for track 4
+  above, where `musicbrainz_workid` has its two movements'. All the tracks
+  of a work have the same `_workid`, so a tagger script can copy it to a tag
+  of its own for players that group tracks by it; as a variable, it isn't
+  written to files otherwise. It isn't set when `work` is read from titles,
+  which names no work on MusicBrainz, or when there are no works.
 
 Tagger scripts run after the plugin has finished, so they can use all of
 these tags.
@@ -367,8 +374,8 @@ A JSON object. Track 4 above:
 ### Grouping
 
 - To group tracks by composition, use the `id` of the path node at
-  `work_index`. Within a composition, sort by the `position` values along
-  each path.
+  `work_index`, which tagger scripts have as `_workid`. Within a
+  composition, sort by the `position` values along each path.
 - Each segment is one movement, so a track with two segments can be listed
   under both movements.
 - **Timing isn't included.** MusicBrainz doesn't record where in a recording
