@@ -870,6 +870,8 @@ def fireworks_movement(title, attributes=("partial",)):
     [
         ("Music for the Royal Fireworks, HWV 351: Ia. Overture – Adagio", "Ia. Overture – Adagio"),
         ("Music for the Royal Fireworks: Adagio", "Adagio"),
+        # Without the dash of a part running on into the next track
+        ("Music for the Royal Fireworks: Ia. Overture – Adagio –", "Ia. Overture – Adagio"),
         # A number like the movement's is left out, as from its name.
         (
             "Music for the Royal Fireworks, HWV 351: I. Ouverture (Beginning)",
@@ -888,6 +890,7 @@ def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
     "title",
     [
         "Music for the Royal Fireworks, HWV 351: I. Ouverture",
+        "Music for the Royal Fireworks, HWV 351: I. Ouverture –",
         "Ouverture",
         "Music for the Royal Fireworks, HWV 351",
         "Music for the Royal Fireworks: ",
@@ -937,6 +940,138 @@ def test_part_of_a_number_keeps_its_act():
 
     assert metadata["movement"] == "Acte I: Air « Prendre le dessin d’un bijou » (Gerald)"
     assert metadata["movementnumber"] == "8"
+
+
+# Sections of works without parts, named in recordings' titles
+
+
+@pytest.mark.parametrize(
+    ("number", "section"),
+    [
+        (1, "I. Lento assai – Allegro energico"),
+        (2, "II. Grandioso – Recitativo"),
+        (3, "III. Andante sostenuto"),
+        (4, "IV. Allegro energico (Fugato) – V. Andante sostenuto – Lento assai"),
+    ],
+)
+def test_section_of_a_work_without_parts_is_named_after_the_recording(number, section):
+    # Liszt's sonata has no parts on MusicBrainz, so each track of it is
+    # linked to the whole sonata as partial.
+    node = recording("liszt_recital", 1, number)
+    metadata = FakeMetadata()
+
+    apply_tags(metadata, resolve(performances(node), ALL_WORKS).segments, node["title"])
+
+    assert metadata["work"] == ["Sonata for Piano in B minor, S. 178"]
+    assert (metadata["movement"], metadata["showmovement"]) == (section, "1")
+    # MusicBrainz numbers no sections, and the title's number stays in the name
+    assert {"movementnumber", "movementtotal"} <= metadata.deleted
+    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] == section
+
+
+SONATA = work("s178", "Sonata for Piano in B minor, S. 178")
+
+
+def sonata_section(title, attributes=("partial",)):
+    metadata = FakeMetadata()
+    apply_tags(metadata, resolve(performed(SONATA, attributes=attributes), {}).segments, title)
+    return metadata.get("movement")
+
+
+@pytest.mark.parametrize(
+    ("title", "section"),
+    [
+        # Titled as MusicBrainz titles the work
+        ("Sonata for Piano in B minor, S. 178: Andante sostenuto", "Andante sostenuto"),
+        # Titled in another language
+        ("Klaviersonate h-Moll - Andante sostenuto", "Andante sostenuto"),
+        ("Klaviersonate (Liszt): Andante sostenuto", "Andante sostenuto"),
+        # The dash of a section running on into the next track, in any form
+        ("Sonata: Lento assai -", "Lento assai"),
+        ("Sonata: Lento assai —", "Lento assai"),
+        # The title of the whole work, which names no section
+        ("Sonata for Piano in B minor, S. 178", None),
+        ("Sonata for Piano in B minor, S. 178 –", None),
+        ("Klaviersonate", None),
+    ],
+)
+def test_sections_named_by_titles(title, section):
+    assert sonata_section(title) == section
+
+
+def test_separators_in_brackets_name_no_part_of_a_movement():
+    suite = work("s", "Suite")
+    overture = work("o", "Suite: I. Ouverture", parents=[link("s", "Suite", 1)])
+    segments = resolve(performed(overture, attributes=["partial"]), {"s": suite}).segments
+    metadata = FakeMetadata()
+
+    apply_tags(metadata, segments, "Suite (live, 1961: Proms)")
+
+    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+    assert metadata["movement"] == "Ouverture"
+
+
+@pytest.mark.parametrize(
+    ("work_title", "title"),
+    [
+        # A shortened form of the work's title
+        ("Sinfonie Nr. 7 C-Dur, op. 105", "Sinfonie Nr. 7 C-Dur"),
+        ("Symphony no. 7 in C major, op. 105", "Symphony no. 7, op. 105"),
+        ("Sonata for Piano in B minor, S. 178", "Sonata for Piano, S. 178"),
+        # A catalogue number the work's title lacks
+        ("Boléro", "Boléro, M. 81"),
+        # The work after the separator, not before it
+        ("Sonata for Piano in B minor, S. 178", "Liszt: Piano Sonata in B minor"),
+        ("Yesterday", "Medley: Yesterday / Hey Jude"),
+        # A separator in brackets
+        ("Yesterday", "Yesterday (live, 1965-08-15: Shea Stadium)"),
+        (
+            "Sonata for Piano in B minor, S. 178",
+            "Sonata for Piano in B minor, S. 178 (live, 1961: Carnegie Hall)",
+        ),
+    ],
+)
+def test_titles_naming_only_the_work_name_no_section(work_title, title):
+    whole = work("w", work_title)
+    metadata = FakeMetadata()
+    apply_tags(metadata, resolve(performed(whole, attributes=["partial"]), {}).segments, title)
+    assert "movement" in metadata.deleted
+    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+
+
+def test_title_of_a_work_with_a_colon_names_no_section():
+    # A movement linked to a work of its own, which isn't part of the suite
+    prelude = work("p", "Suite no. 1 in G major, BWV 1007: I. Prélude")
+    segments = resolve(performed(prelude, attributes=["partial"]), {}).segments
+    metadata = FakeMetadata()
+
+    apply_tags(metadata, segments, "Suite No. 1 in G major, BWV 1007: I. Prélude –")
+
+    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+    # Read from the work's title instead (see title_tags)
+    assert metadata["movement"] == "Prélude"
+
+
+def test_whole_works_have_no_section():
+    title = "Sonata for Piano in B minor, S. 178: Andante sostenuto"
+    assert sonata_section(title, attributes=("live",)) is None
+
+
+def test_section_of_a_part_that_is_the_work_has_no_number():
+    # "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3" is the work, though
+    # it's part 3 of BV B 27.
+    partial = [dataclasses.replace(p, attributes=("partial",)) for p in busoni_chorale(2)]
+    metadata = FakeMetadata()
+
+    apply_tags(
+        metadata,
+        resolve(partial, ALL_WORKS).segments,
+        "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3: Opening",
+    )
+
+    assert metadata["work"] == ["Nun komm' der Heiden Heiland, BWV 659, BV B 27/3"]
+    assert metadata["movement"] == "Opening"
+    assert {"movementnumber", "movementtotal"} <= metadata.deleted
 
 
 # Writing tags

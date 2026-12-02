@@ -12,7 +12,8 @@ report_bugs_to = "https://github.com/dachshund7/work-hierarchy/issues"
 long_description = """
 Sets work and movement tags from MusicBrainz work relationships, following the
 work hierarchy as many levels as it goes (for example opera, act, number) and
-handling tracks that contain several movements.
+handling tracks that contain several movements, or only part of one, named
+from the track's title.
 
 Writes the standard `work`, `movement`, `movementnumber`, `movementtotal` and
 `showmovement` tags, plus a `work_hierarchy` tag holding a JSON description of

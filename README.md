@@ -130,7 +130,24 @@ The rules:
   MusicBrainz links all the halves to. The levels above stay in `movement`.
   A track that contains other works too, such as the end of the overture
   and the Bourrée after it, keeps the works' names, as its title names them
-  all.
+  all. A dash at the end of the title, which marks a part that runs on into
+  the next track ("Adagio –"), is left out.
+- A track with only part of the work itself is named after its recording's
+  title the same way, the part it names becoming `movement`. Liszt's Piano
+  Sonata in B minor, S. 178, is one work on MusicBrainz, with no parts, and
+  recordings split into tracks are linked to it as partial: "Piano Sonata
+  in B minor, S. 178: II. Grandioso – Recitativo –" gets the `movement` "II.
+  Grandioso – Recitativo". Any number in the title stays in the name, and
+  there's no `movementnumber` or `movementtotal`, as MusicBrainz doesn't
+  number the sections, and releases divide a work differently: another
+  track of the same recital is "IV. Allegro energico (Fugato) – V. Andante
+  sostenuto – Lento assai". A title that names only the work gets no
+  movement tags: a shortened form of the work's title ("Sinfonie Nr. 7
+  C-Dur" for "Sinfonie Nr. 7 C-Dur, op. 105"), one with a catalogue number
+  MusicBrainz's title lacks ("Boléro, M. 81"), or one with the work after
+  the ": " rather than before it ("Liszt: Piano Sonata in B minor").
+  Separators in brackets don't count, here or for a movement split into
+  tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section.
 - When a track contains several works, their names are joined with " / ".
   Levels they share are named once ("Akt II: „Die Strahlen…” / „Heil sei
   euch…”"). `movementnumber` is the first one's.
@@ -330,8 +347,13 @@ A JSON object. Track 4 above:
     `partial`, `live`, `medley`, `instrumental` or `cover`.
   - **`excerpt`**: for a track with only part of the performed work
     (`partial`), and no other work, the name the recording's title gives
-    that part, in the form of `name`, when it isn't the performed work's
-    `name`; otherwise `null`.
+    that part, when it isn't the performed work's `name`; otherwise `null`.
+    It's in the form of `name`, without its parent's title, or a number
+    that matches its position, except when the performed work is the work:
+    then it's the section the title names, without the work's title but
+    with any number the title gives it ("II. Grandioso – Recitativo"), or
+    `null` when the title names only the work (see above). Either way,
+    without a dash at the end.
 - Each **path node**:
   - `id`: MusicBrainz work ID.
   - `title`: the full MusicBrainz title.

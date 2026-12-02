@@ -203,6 +203,21 @@ def test_part_of_a_number_is_named_after_its_recording(picard_env):
     assert segment["path"][-1]["name"].startswith("„Zurück!” … „Zurück?”")
 
 
+def test_section_of_a_work_without_parts_is_named_after_its_recording(picard_env):
+    album = start_album_load(load_fixture("liszt_recital"))
+    picard_env.web.serve()
+
+    # The recording, "Piano Sonata in B minor, S. 178: II. Grandioso –
+    # Recitativo –", is of part of the sonata, which has no parts on
+    # MusicBrainz.
+    assert tags(track(album, 1, 2), "work", "movement", "movementnumber", "showmovement") == {
+        "work": ["Sonata for Piano in B minor, S. 178"],
+        "movement": ["II. Grandioso – Recitativo"],
+        "movementnumber": [],
+        "showmovement": ["1"],
+    }
+
+
 MOZART_ID = "b972f589-fb0e-474e-b64a-803b0364fa75"
 
 

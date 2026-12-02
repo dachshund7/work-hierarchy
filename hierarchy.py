@@ -122,6 +122,7 @@ _BEFORE_SEPARATOR_RE = re.compile(rf"^[^\w{re.escape(_SEPARATORS)}]*")
 #: A movement title in MusicBrainz style, "<Work>: <Roman numeral>. <Movement>".
 _TITLE_MOVEMENT_RE = re.compile(r"^(?P<work>.+):\s+(?P<num>[IVXLCDM]+)\.\s+(?P<movement>\S.*)$")
 _NUMERAL_RE = re.compile(r"^(?P<num>[IVXLCDM]+|\d+)\.\s+(?=\S)")
+_CONTINUATION_RE = re.compile(r"\s+[-–—]+$")
 _ROMAN_RE = re.compile(r"^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
 _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
 
@@ -653,6 +654,9 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
     miser"), the performed work last, by its excerpt if it has one. Several
     works in one track are combined ("Passepied I / Passepied II"). The
     movement number is the first one's, and left out of the movement tag.
+    When the performed work is the work, its excerpt, a section the
+    recording's title names (see _section), is the movement, with no
+    movement number or total, as MusicBrainz gives sections none.
 
     Each work is named once, with its ID, so the IDs match the names one for
     one: two works with one title, such as Gounod's "Ave Maria" and
@@ -664,7 +668,8 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
     for segment in segments:
         work = segment.path[segment.work_index]
         works.setdefault(work.id, work.title)
-        if segment.work_index < len(segment.path) - 1:
+        if segment.work_index < len(segment.path) - 1 or segment.excerpt:
+            # No levels for a section of the work
             levels = segment.path[segment.work_index + 1 : -1]
             name = segment.excerpt or segment.performed.name
             movements.setdefault(work.id, []).append((levels, name))
@@ -673,11 +678,12 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
 
     if first_movement is None:
         return StandardTags(tuple(works.values()), None, None, None, tuple(works))
+    section = first_movement.work_index == len(first_movement.path) - 1
     return StandardTags(
         work=tuple(works.values()),
         movement=" / ".join(_movement_text(group) for group in movements.values()),
-        movementnumber=first_movement.performed.number,
-        movementtotal=first_movement.path[-2].part_total,
+        movementnumber=None if section else first_movement.performed.number,
+        movementtotal=None if section else first_movement.path[-2].part_total,
         work_ids=tuple(works),
     )
 
@@ -1028,26 +1034,101 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     track of several works, such as the end of the Ouverture and the
     Bourrée after it, is titled for all of them, so its title names no
     part of any one.
+
+    When the performed work is the work, the title is read against the
+    work's own title instead (see _section): Liszt's "Sonata for Piano in B
+    minor, S. 178" has no parts on MusicBrainz, and its recordings in
+    several tracks are linked to it as partial.
     """
     if len(segments) != 1:
         return list(segments)
     segment = segments[0]
-    excerpt = None
-    if recording_title and PARTIAL_ATTRIBUTE in segment.attributes and len(segment.path) > 1:
+    if not recording_title or PARTIAL_ATTRIBUTE not in segment.attributes:
+        return [segment]
+    if segment.work_index == len(segment.path) - 1:
+        excerpt = _section(recording_title, segment.performed)
+    else:
         excerpt = _excerpt(recording_title, segment.path[-2], segment.performed)
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
 
 
 def _excerpt(title: str, parent: Node, performed: Node) -> str | None:
     if not _parent_prefix_end(title, parent.title):
-        _, separator, rest = title.partition(": ")
-        if not separator:
-            rest = title.partition(" - ")[2]
-        title = rest.strip()
+        title = _without_work(title)
         if not title:
             return None
-    name = display_name(title, parent.title, performed.position)[0]
+    name = _without_continuation(display_name(title, parent.title, performed.position)[0])
     return None if name == performed.name else name
+
+
+def _section(title: str, work: Node) -> str | None:
+    """The section of a work that a recording's title names, with its number.
+
+    "Piano Sonata in B minor, S. 178: II. Grandioso – Recitativo –" gives
+    "II. Grandioso – Recitativo". The number stays in the name, as
+    MusicBrainz doesn't number the sections, and releases divide a work
+    differently: one track has "IV. Allegro energico (Fugato) – V. Andante
+    sostenuto – Lento assai".
+
+    None if the title names only the work. It can be the work's own title,
+    or a shortened form of it ("Sinfonie Nr. 7 C-Dur" for "Sinfonie Nr. 7
+    C-Dur, op. 105"), or add a catalogue number MusicBrainz's title lacks
+    ("Boléro, M. 81"): what follows the work's title then has no word of
+    its own but those of catalogue numbers. A title that doesn't start
+    with the work's is read as "<Work>: <Section>", but not when it's the
+    work that follows the separator: "Liszt: Piano Sonata in B minor" or
+    "Medley: Yesterday / Hey Jude".
+    """
+    title = _without_continuation(title.strip())
+    if _fold(title) == _fold(work.title):
+        return None
+    end = _parent_prefix_end(title, work.title)
+    if end:
+        name = title[end:].strip()
+    else:
+        name = _without_work(title)
+        if _parent_prefix_end(name, work.title):
+            return None
+    if not name or name == work.name or _names_only(name, work.title):
+        return None
+    return name
+
+
+def _names_only(name: str, work_title: str) -> bool:
+    """Whether a name has no word but those of a work's title and of catalogue numbers.
+
+    "op. 105" and "Dur" are in "Sinfonie Nr. 7 C-Dur, op. 105"; "M. 81" is
+    a catalogue number.
+    """
+    theirs = {_fold(word) for word in _WORD_RE.findall(work_title)}
+    theirs.update(word for number in _catalogue_numbers(name) for word in number.split())
+    return all(_fold(word) in theirs for word in _WORD_RE.findall(name))
+
+
+def _without_work(title: str) -> str:
+    """A title read as "<Work>: <Part>" or "<Work> - <Part>", without the work.
+
+    Only a separator outside brackets counts: "Yesterday (live, 1965-08-15:
+    Shea Stadium)" names no part.
+    """
+    for separator in (": ", " - "):
+        depth = 0
+        for i, char in enumerate(title):
+            if char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth = max(depth - 1, 0)
+            elif depth == 0 and title.startswith(separator, i):
+                return title[i + len(separator) :].strip()
+    return ""
+
+
+def _without_continuation(name: str) -> str:
+    """A name without the dash at its end that marks a part running on into the next track.
+
+    As in "Piano Sonata in B minor, S. 178: III. Andante sostenuto –".
+    """
+    return _CONTINUATION_RE.sub("", name)
 
 
 def _work_index(
