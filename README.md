@@ -122,6 +122,9 @@ The rules:
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal
   Fireworks, HWV 351: Ia. Overture – Adagio", rather than "Ouverture", which
   MusicBrainz links all the halves to. The levels above stay in `movement`.
+  A track that contains other works too, such as the end of the overture
+  and the Bourrée after it, keeps the works' names, as its title names them
+  all.
 - When a track contains several works, their names are joined with " / ".
   Levels they share are named once ("Akt II: „Die Strahlen…” / „Heil sei
   euch…”"). `movementnumber` is the first one's.
@@ -286,8 +289,9 @@ A JSON object. Track 4 above:
   - **`attributes`**: the recording–work relationship's attributes, such as
     `partial`, `live`, `medley`, `instrumental` or `cover`.
   - **`excerpt`**: for a track with only part of the performed work
-    (`partial`), the name the recording's title gives that part, in the form
-    of `name`, when it isn't the performed work's `name`; otherwise `null`.
+    (`partial`), and no other work, the name the recording's title gives
+    that part, in the form of `name`, when it isn't the performed work's
+    `name`; otherwise `null`.
 - Each **path node**:
   - `id`: MusicBrainz work ID.
   - `title`: the full MusicBrainz title.

@@ -889,15 +889,18 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     Royal Fireworks, HWV 351: Ia. Overture – Adagio" is read as the title of
     a part of the performed work's parent would be (see display_name), giving
     "Ia. Overture – Adagio". A title in another language, not starting with
-    the parent's, is read as "<Work>: <Part>" or "<Work> - <Part>".
+    the parent's, is read as "<Work>: <Part>" or "<Work> - <Part>". A
+    track of several works, such as the end of the Ouverture and the
+    Bourrée after it, is titled for all of them, so its title names no
+    part of any one.
     """
-    result = []
-    for segment in segments:
-        excerpt = None
-        if recording_title and PARTIAL_ATTRIBUTE in segment.attributes and len(segment.path) > 1:
-            excerpt = _excerpt(recording_title, segment.path[-2], segment.performed)
-        result.append(replace(segment, excerpt=excerpt) if excerpt else segment)
-    return result
+    if len(segments) != 1:
+        return list(segments)
+    segment = segments[0]
+    excerpt = None
+    if recording_title and PARTIAL_ATTRIBUTE in segment.attributes and len(segment.path) > 1:
+        excerpt = _excerpt(recording_title, segment.path[-2], segment.performed)
+    return [replace(segment, excerpt=excerpt) if excerpt else segment]
 
 
 def _excerpt(title: str, parent: Node, performed: Node) -> str | None:

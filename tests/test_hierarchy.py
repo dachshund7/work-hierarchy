@@ -839,6 +839,24 @@ def test_titles_naming_no_part_of_the_movement(title):
     assert fireworks_movement(title) == ("Ouverture", None)
 
 
+def test_tracks_of_several_works_are_not_named_after_the_recording():
+    # The title names the whole track, not the part of the Ouverture in it
+    bourree = work(
+        "ii", f"{FIREWORKS.title}: II. Bourrée", parents=[link("hwv351", FIREWORKS.title, 2)]
+    )
+    in_track = [*performed(OUVERTURE, attributes=["partial"]), *performed(bourree)]
+    segments = resolve(in_track, {"hwv351": FIREWORKS}).segments
+    metadata = FakeMetadata()
+
+    apply_tags(metadata, segments, f"{FIREWORKS.title}: Ia. Overture – Allegro / II. Bourrée")
+
+    assert metadata["movement"] == "Ouverture / Bourrée"
+    assert [segment["excerpt"] for segment in json.loads(metadata[JSON_TAG])["segments"]] == [
+        None,
+        None,
+    ]
+
+
 def test_whole_movements_are_named_after_the_work():
     title = "Music for the Royal Fireworks, HWV 351: Ia. Overture – Adagio"
     assert fireworks_movement(title, attributes=("live",)) == ("Ouverture", None)
