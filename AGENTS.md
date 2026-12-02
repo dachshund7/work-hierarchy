@@ -130,7 +130,12 @@ aliases build their work nodes inline.
   `uv.lock` (refreshed by `uv lock`) and the expected output in
   `tests/test_install.py`. Change all four together. A new tag or JSON field
   bumps the minor version, a fix bumps the patch version, and docs-only
-  changes don't bump it. `long_description` in `MANIFEST.toml` summarises the
+  changes don't bump it. Bump once for the commits that haven't been pushed
+  yet, not in each of them: Picard installs the plugin from `main` on
+  GitHub, so a version no one pushed reaches no one. If an unpushed commit
+  has bumped it already (`git log origin/main..HEAD -- MANIFEST.toml`),
+  leave it, unless the commits now add a tag or JSON field and it was only
+  a patch bump. `long_description` in `MANIFEST.toml` summarises the
   features for Picard's plugin list, so keep it current.
 - **Writing style.** Docstrings, comments, the README and commit messages are
   plain English. They explain *why* with a concrete MusicBrainz example, a
