@@ -15,7 +15,7 @@ the relevant rule before changing behaviour, and update it in the same commit.
 ## Commands
 
 ```sh
-uv sync                                  # Python 3.14 dev env, with Picard 3.0.2
+uv sync                                  # Python 3.14 dev env, with Picard 3.0.6
 uv run pytest                            # whole suite, a few seconds
 uv run pytest tests/test_hierarchy.py::test_display_name
 uv run pytest -k soundtrack

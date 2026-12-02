@@ -714,6 +714,22 @@ def test_standalone_recording_runs_scripts_on_the_new_tags(picard_env):
     assert file_metadata["work"] == "DIE ZAUBERFLÖTE, K. 620"
 
 
+def test_standalone_recording_keeps_the_whitespace_scripts_leave(picard_env):
+    """Picard 3.0.6 keeps the whitespace a script leaves, and so must the rerun.
+
+    Were it stripped, the work tag Picard loaded, "…: Akt I " with its space,
+    would look changed in Picard, and that change would be kept.
+    """
+    enable_script(picard_env.settings, "$set(work,%work% )")
+    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    t, _ = load_standalone(picard_env, recording)
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620: Akt I "
+
+    picard_env.web.serve()
+
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620 "
+
+
 def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env, monkeypatch):
     """Picard 3.0.5 and earlier strip whitespace after the scripts on loading.
 
