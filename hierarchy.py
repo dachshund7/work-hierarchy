@@ -113,6 +113,11 @@ _CREDIT_TAGS = {
     "vocal arranger": "arranger",
 }
 
+#: The attributes MusicBrainz allows on an "instrument arranger" credit
+#: that say how the artist took part, as in "additional piano co-arranger".
+#: Its other attributes name the instruments, as "piano" for Busoni's.
+_CREDIT_ROLE_ATTRIBUTES = frozenset({"additional", "associate", "co"})
+
 #: Type of the work attribute that gives its key, in English whatever the
 #: language of the title: "B minor" for "Ouvertüre nach französischer Art
 #: h-Moll, BWV 831".
@@ -207,6 +212,12 @@ class Artist:
     #: or arranged, written as _date_span writes it: "1726/1731" for Bach,
     #: composer of the Partita no. 1, BWV 825. None when it gives no date.
     date: str | None = field(default=None, compare=False)
+    #: For an arranger, the instruments MusicBrainz credits it with
+    #: arranging the work for, named as MusicBrainz names them: "piano" for
+    #: Busoni, arranger of "Nun komm' der Heiden Heiland, BWV 659, BV B
+    #: 27/3". Empty for other credits, and for arrangements not credited to
+    #: instruments, such as an orchestration.
+    instruments: tuple[str, ...] = field(default=(), compare=False)
 
 
 def _alias_names(node: Mapping[str, Any]) -> tuple[str, ...] | None:
@@ -272,8 +283,9 @@ class WorkInfo:
         parents = []
         parts = []
         arranges = []
-        # By tag and then artist ID, the artist and its credits' dates
-        credits: dict[str, dict[str, tuple[Artist, list[tuple[str, str]]]]] = {
+        # By tag and then artist ID, the artist and its credits' dates and
+        # instruments
+        credits: dict[str, dict[str, tuple[Artist, list[tuple[str, str]], list[str]]]] = {
             tag: {} for tag in _CREDIT_TAGS.values()
         }
         writers = []
@@ -285,10 +297,17 @@ class WorkInfo:
                 if kind in _CREDIT_TAGS and artist_id:
                     credited = credits[_CREDIT_TAGS[kind]]
                     if artist_id not in credited:
-                        credited[artist_id] = (Artist(artist_id, *name_artist(artist)), [])
+                        credited[artist_id] = (Artist(artist_id, *name_artist(artist)), [], [])
+                    _, spans, instruments = credited[artist_id]
                     span = _span(rel)
                     if span is not None:
-                        credited[artist_id][1].append(span)
+                        spans.append(span)
+                    if kind == "instrument arranger":
+                        instruments.extend(
+                            attribute
+                            for attribute in rel.get("attributes") or ()
+                            if attribute not in _CREDIT_ROLE_ATTRIBUTES
+                        )
                 elif kind == "writer" and artist_id and artist_id not in writers:
                     writers.append(artist_id)
                 continue
@@ -321,7 +340,7 @@ class WorkInfo:
             type=node.get("type"),
             parents=tuple(parents),
             parts=tuple(parts),
-            composers=_dated(credits["composer"]),
+            composers=_credited(credits["composer"]),
             disambiguation=node.get("disambiguation") or "",
             arranges=tuple(arranges),
             aliases=_alias_names(node),
@@ -333,8 +352,8 @@ class WorkInfo:
                     if attribute.get("type") == KEY_ATTRIBUTE and attribute.get("value")
                 )
             ),
-            lyricists=_dated(credits["lyricist"]),
-            arrangers=_dated(credits["arranger"]),
+            lyricists=_credited(credits["lyricist"]),
+            arrangers=_credited(credits["arranger"]),
             # As Picard reads them, from "languages" if it's there
             languages=tuple(node.get("languages") or filter(None, [node.get("language")])),
         )
@@ -454,8 +473,15 @@ class Node:
                 {"id": link.id, "title": link.title, "position": link.position}
                 for link in self.collections
             ],
-            "composers": _artists_json(self.composers),
-            "arrangers": _artists_json(self.arrangers),
+            "composers": None
+            if self.composers is None
+            else [_artist_json(artist) for artist in self.composers],
+            "arrangers": None
+            if self.arrangers is None
+            else [
+                {**_artist_json(artist), "instruments": list(artist.instruments)}
+                for artist in self.arrangers
+            ],
             "disambiguation": self.disambiguation,
             "arrangement_of": None
             if self.arrangement_of is None
@@ -465,19 +491,14 @@ class Node:
         }
 
 
-def _artists_json(artists: Sequence[Artist] | None) -> list[dict[str, Any]] | None:
-    if artists is None:
-        return None
+def _artist_json(artist: Artist) -> dict[str, Any]:
     # Named as the composer tags are, the sort name as in composersort
-    return [
-        {
-            "id": artist.id,
-            "name": artist.name,
-            "sort_name": artist.sort_name or artist.name,
-            "date": artist.date,
-        }
-        for artist in artists
-    ]
+    return {
+        "id": artist.id,
+        "name": artist.name,
+        "sort_name": artist.sort_name or artist.name,
+        "date": artist.date,
+    }
 
 
 @dataclass(frozen=True)
@@ -638,9 +659,14 @@ def _last_day(date: str) -> str:
     return (date + "-99-99")[:10]
 
 
-def _dated(credited: Mapping[str, tuple[Artist, Sequence[tuple[str, str]]]]) -> tuple[Artist, ...]:
-    """Artists credited with a work, each dated by its credits (see Artist.date)."""
-    return tuple(replace(artist, date=_date_span(spans)) for artist, spans in credited.values())
+def _credited(
+    credited: Mapping[str, tuple[Artist, Sequence[tuple[str, str]], Sequence[str]]],
+) -> tuple[Artist, ...]:
+    """Artists credited with a work, each with the dates and instruments of its credits."""
+    return tuple(
+        replace(artist, date=_date_span(spans), instruments=tuple(dict.fromkeys(instruments)))
+        for artist, spans, instruments in credited.values()
+    )
 
 
 def apply_recording_date(metadata: MetadataLike, recording: Mapping[str, Any]) -> None:

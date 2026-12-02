@@ -17,9 +17,9 @@ Tags classical music with its work and movement structure from MusicBrainz:
 - **Arrangements.** Each work in the `work_hierarchy` tag says which work
   it's an arrangement of, if it is one, so a lute arrangement of a violin
   partita can be told from the partita, whose title it has, and who
-  arranged it. Composers and arrangers come with the dates MusicBrainz gives
-  them, so Busoni's piano arrangement of a Bach chorale prelude has both
-  Bach's 1723 and Busoni's 1898.
+  arranged it, for which instruments. Composers and arrangers come with the
+  dates MusicBrainz gives them, so Busoni's piano arrangement of a Bach
+  chorale prelude has both Bach's 1723 and Busoni's 1898.
 - **Other names.** Each work also gives its other names on MusicBrainz, in
   any language, so a player can find Schubert's "Quintett A-Dur, D. 667
   „Forellenquintett“" by "Trout".
@@ -399,11 +399,17 @@ A JSON object. Track 4 above:
   - `arrangers`: the artists credited with arranging the work, as arranger,
     instrument arranger, orchestrator or vocal arranger, all of which
     Picard writes to `arranger` for the performed works; each with `id`,
-    `name`, `sort_name` and `date`, as for `composers`, and `null` if the
-    work's own data couldn't be looked up. Each date is its own credit's:
-    "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3", Busoni's piano
-    arrangement of Bach's chorale prelude, dates Bach's credit 1723 and
-    Busoni's 1898, when he made the arrangement.
+    `name`, `sort_name` and `date`, as for `composers`, and `instruments`;
+    `null` if the work's own data couldn't be looked up. Each date is its
+    own credit's: "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3",
+    Busoni's piano arrangement of Bach's chorale prelude, dates Bach's
+    credit 1723 and Busoni's 1898, when he made the arrangement.
+    - `instruments`: the instruments an instrument arranger credit says the
+      work was arranged for, named in English as MusicBrainz names them,
+      whatever the language of the titles: `["piano"]` for Busoni. Empty
+      for the other kinds of arrangement, as an orchestration is for
+      orchestra, and a vocal arranger's credit names voices, not
+      instruments.
   - `disambiguation`: the comment that MusicBrainz gives the work to tell it
     from works with the same title, such as "for two pianos, Busoni", or
     `""` when it has none; `null` if the work's own data couldn't be looked

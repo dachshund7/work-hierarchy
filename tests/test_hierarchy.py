@@ -1431,6 +1431,7 @@ def test_arrangement_credits_its_arranger_and_their_dates():
         "Busoni, Ferruccio",
     )
     assert busoni.date == "1898"
+    assert busoni.instruments == ("piano",)
 
 
 @pytest.mark.parametrize(
@@ -1451,9 +1452,16 @@ def test_composers_are_dated_by_their_credits(work_id, date):
     assert composer.date == date
 
 
-def credit(kind, artist_id, begin=None, end=None):
+def credit(kind, artist_id, begin=None, end=None, attributes=()):
     artist = {"id": artist_id, "name": artist_id.title(), "sort-name": artist_id.title()}
-    return {"target-type": "artist", "type": kind, "artist": artist, "begin": begin, "end": end}
+    return {
+        "target-type": "artist",
+        "type": kind,
+        "artist": artist,
+        "begin": begin,
+        "end": end,
+        "attributes": list(attributes),
+    }
 
 
 def test_artist_credited_twice_is_dated_by_both_credits():
@@ -1506,13 +1514,46 @@ def test_every_kind_of_arrangement_credits_an_arranger():
     assert [artist.id for artist in info.lyricists] == ["f"]
 
 
+def test_instrument_arrangers_are_credited_with_their_instruments():
+    node = {
+        "id": "w",
+        "title": "Arrangement",
+        "relations": [
+            # "additional instrument arranger", for piano and organ
+            credit("instrument arranger", "a", attributes=["additional", "piano", "organ"]),
+            # Credited again, for an instrument already named
+            credit("instrument arranger", "a", attributes=["piano"]),
+            credit("orchestrator", "a", attributes=["additional"]),
+            # A vocal arranger's attribute is the voices, not an instrument
+            credit("vocal arranger", "b", attributes=["choir vocals"]),
+            credit("arranger", "c"),
+            # "associate harpsichord co-arranger"
+            credit("instrument arranger", "d", attributes=["associate", "co", "harpsichord"]),
+        ],
+    }
+    arrangers = WorkInfo.from_json(node).arrangers
+    assert [(artist.id, artist.instruments) for artist in arrangers] == [
+        ("a", ("piano", "organ")),
+        ("b", ()),
+        ("c", ()),
+        ("d", ("harpsichord",)),
+    ]
+
+
 def test_json_includes_arrangers():
     segments = resolve(busoni_chorale(2), ALL_WORKS).segments
     preludes, chorale = json.loads(to_json(segments))["segments"][0]["path"]
-    busoni = {"id": BUSONI, "name": "Ferruccio Busoni", "sort_name": "Busoni, Ferruccio"}
+    busoni = {
+        "id": BUSONI,
+        "name": "Ferruccio Busoni",
+        "sort_name": "Busoni, Ferruccio",
+        "instruments": ["piano"],
+    }
     # The set, 10 Choral Preludes, BV B 27, is undated
     assert preludes["arrangers"] == [{**busoni, "date": None}]
     assert chorale["arrangers"] == [{**busoni, "date": "1898"}]
+    # Composers have no instruments
+    assert "instruments" not in chorale["composers"][0]
     assert [composer["date"] for composer in chorale["composers"]] == ["1723"]
 
 
