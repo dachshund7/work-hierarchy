@@ -25,7 +25,9 @@ from support import installed_plugin, load_work
 class FakeWebService(QtCore.QObject):
     """Records work lookups and answers them from the fixtures on demand."""
 
-    pending_requests_changed = QtCore.pyqtSignal()
+    # PyQt6's stubs give pyqtSignal's `arguments` no default, though it has
+    # one, as Picard's own signals declared without it show.
+    pending_requests_changed = QtCore.pyqtSignal()  # ty: ignore[missing-argument]
 
     def __init__(self) -> None:
         super().__init__()
@@ -57,7 +59,8 @@ class FakeWebService(QtCore.QObject):
 
 
 class FakeTagger(QtCore.QObject):
-    tagger_stats_changed = QtCore.pyqtSignal()
+    # See FakeWebService
+    tagger_stats_changed = QtCore.pyqtSignal()  # ty: ignore[missing-argument]
 
     def __init__(self) -> None:
         super().__init__()
