@@ -1,3 +1,4 @@
+import inspect
 import time
 import traceback
 import uuid
@@ -392,11 +393,11 @@ def _update_standalone_track(track, write_tags, segments):
     the track loaded, those its scripts didn't give it, are kept.
     """
     loaded = Metadata(track.orig_metadata)
-    track.run_scripts(loaded, strip_whitespace=True)
+    _run_scripts(track, loaded)
     changes = track.metadata.diff(loaded)
     write_tags(track.orig_metadata, segments)
     track.metadata.copy(track.orig_metadata)
-    track.run_scripts(track.metadata, strip_whitespace=True)
+    _run_scripts(track, track.metadata)
     track.metadata.update(changes)
     if track.files:
         for file in track.files:
@@ -407,6 +408,22 @@ def _update_standalone_track(track, write_tags, segments):
     album = track.album
     if album is not None:
         album.update(update_tracks=False)
+
+
+def _run_scripts(track, metadata):
+    """Run the tagger scripts as this Picard does when a recording loads.
+
+    Picard 3.0.5 and earlier strip the whitespace from the tags after the
+    scripts, with run_scripts(metadata, strip_whitespace=True). Picard 3.0.6
+    no longer strips it and run_scripts takes no strip_whitespace, so the
+    old call fails there. The scripts must run as Picard ran them when the
+    track loaded: a script's "$set(work,%work% )" leaves a space that 3.0.6
+    keeps, and stripping it here would count as a change made in Picard.
+    """
+    if "strip_whitespace" in inspect.signature(track.run_scripts).parameters:
+        track.run_scripts(metadata, strip_whitespace=True)
+    else:
+        track.run_scripts(metadata)
 
 
 def enable(api: PluginApi) -> None:

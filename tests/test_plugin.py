@@ -714,6 +714,34 @@ def test_standalone_recording_runs_scripts_on_the_new_tags(picard_env):
     assert file_metadata["work"] == "DIE ZAUBERFLÖTE, K. 620"
 
 
+def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env, monkeypatch):
+    """Picard 3.0.5 and earlier strip whitespace after the scripts on loading.
+
+    Their run_scripts takes strip_whitespace, which 3.0.6 dropped, so it is
+    faked here around the real one.
+    """
+    run_scripts = NonAlbumTrack.run_scripts
+    stripped = []
+
+    def run_scripts_3_0_5(metadata, strip_whitespace=False):
+        stripped.append(strip_whitespace)
+        run_scripts(metadata)
+        if strip_whitespace:
+            metadata.strip_whitespace()
+
+    monkeypatch.setattr(NonAlbumTrack, "run_scripts", staticmethod(run_scripts_3_0_5))
+    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    t, _ = load_standalone(picard_env, recording)
+    stripped.clear()
+
+    picard_env.web.serve()
+
+    # The scripts run twice again, then Picard runs them for the file, which
+    # it doesn't strip.
+    assert stripped == [True, True, False]
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+
+
 def test_standalone_recording_is_left_alone_when_lookups_find_nothing(picard_env):
     recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
     t, file = load_standalone(picard_env, recording)
