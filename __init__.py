@@ -32,7 +32,7 @@ CACHE_SECONDS = 10 * 60
 
 
 def picard_names(artist):
-    """An artist's name and sort name as Picard tags a composer it finds itself.
+    """An artist's name and sort name as Picard tags the composers and lyricists it finds itself.
 
     That follows "Artist names", under "Translate names when available:",
     and "Use artist sort name for translation", in Options > Metadata. The

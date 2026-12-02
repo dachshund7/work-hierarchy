@@ -7,8 +7,8 @@ works on the JSON documents returned by the MusicBrainz web service:
   ``work-level-rels`` (what Picard requests when "Use track relationships" is
   enabled), which contains the works the recording is a performance of, plus
   each work's own work relationships (so its immediate parent is known) and,
-  as ``artist-rels`` is requested too, its composers, and the artists who
-  made the recording, with the dates of their sessions;
+  as ``artist-rels`` is requested too, its composers and lyricists, and
+  the artists who made the recording, with the dates of their sessions;
 * work lookups made with ``inc=work-rels+artist-rels+aliases``, used to
   climb from a parent to its own parent, and so on up to the top-level
   work. Works performed whole are looked up too, for their other names
@@ -19,9 +19,9 @@ MusicBrainz does not record where in a recording each work starts, so nothing
 here deals with timing: a track is described by the ordered list of works it
 contains, and nothing more.
 
-Composers are named by MusicBrainz's main name and sort name unless a
-function is given to name them (see ArtistNamer), which the plugin uses to
-follow Picard's options for translating them: "Artist names", under
+Composers and lyricists are named by MusicBrainz's main name and sort name
+unless a function is given to name them (see ArtistNamer), which the plugin
+uses to follow Picard's options for translating them: "Artist names", under
 "Translate names when available:", and "Use artist sort name for
 translation".
 """
@@ -87,6 +87,20 @@ SOUNDTRACK_TYPE = "Soundtrack"
 #: Attribute of the "performance" relationship of a recording that contains
 #: only part of the work, such as one of the tracks a movement is split into.
 PARTIAL_ATTRIBUTE = "partial"
+
+#: Attribute of the "performance" relationship of a recording that leaves
+#: out the words of the work, as an instrumental version of a song. Picard
+#: writes no lyricists for it.
+INSTRUMENTAL_ATTRIBUTE = "instrumental"
+
+#: The language MusicBrainz gives a work without words, as "Die
+#: Zauberflöte: Ouvertüre", shown as "[No lyrics]": ISO 639's code for no
+#: linguistic content.
+NO_WORDS_LANGUAGE = "zxx"
+
+#: The credits of a work's words, which Picard writes to lyricist: an
+#: opera's librettist, and a song's lyricist.
+_LYRICIST_TYPES = frozenset({"librettist", "lyricist"})
 
 #: Type of the work attribute that gives its key, in English whatever the
 #: language of the title: "B minor" for "Ouvertüre nach französischer Art
@@ -212,35 +226,43 @@ class WorkInfo:
     aliases: tuple[str, ...] | None = None
     #: The IDs of the artists credited as its writers, MusicBrainz's credit
     #: for words and music together, which many songs have instead of
-    #: composers. Only used to tell a soundtrack's songs from its cues (see
-    #: _uses_others_song).
+    #: composers and lyricists. Used to tell a soundtrack's songs from its
+    #: cues (see _uses_others_song), and so that a work credited to writers
+    #: inherits no lyricists.
     writers: tuple[str, ...] = ()
     #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
     #: MusicBrainz lets a work have an attribute more than once, as "High and
     #: Dry" has eight COMPASS IDs, so there can be several.
     keys: tuple[str, ...] = ()
+    #: The artists credited with its words, as its librettists or lyricists.
+    lyricists: tuple[Artist, ...] = ()
+    #: The languages of its words, as ISO 639-3 codes such as "deu", or
+    #: NO_WORDS_LANGUAGE when it has none; empty when MusicBrainz doesn't
+    #: say.
+    languages: tuple[str, ...] = ()
 
     @classmethod
     def from_json(cls, node: Mapping[str, Any], name_artist: ArtistNamer = main_names) -> WorkInfo:
-        """A work node of the web service, its composers named by ``name_artist``."""
+        """A work node of the web service, its composers and lyricists named by ``name_artist``."""
         parents = []
         parts = []
         arranges = []
-        composers = []
+        composers: list[Artist] = []
+        lyricists: list[Artist] = []
         writers = []
         for rel in node.get("relations") or ():
-            if rel.get("target-type") == "artist" and rel.get("type") == "composer":
+            kind = rel.get("type")
+            if rel.get("target-type") == "artist":
                 artist = rel.get("artist") or {}
-                composer = Artist(artist.get("id") or "", *name_artist(artist))
-                if composer.id and composer not in composers:
-                    composers.append(composer)
+                if kind == "composer" or kind in _LYRICIST_TYPES:
+                    credited = composers if kind == "composer" else lyricists
+                    named = Artist(artist.get("id") or "", *name_artist(artist))
+                    if named.id and named not in credited:
+                        credited.append(named)
+                elif kind == "writer" and artist.get("id") and artist["id"] not in writers:
+                    writers.append(artist["id"])
                 continue
-            if rel.get("target-type") == "artist" and rel.get("type") == "writer":
-                writer_id = (rel.get("artist") or {}).get("id")
-                if writer_id and writer_id not in writers:
-                    writers.append(writer_id)
-                continue
-            if rel.get("target-type") != "work" or rel.get("type") not in ("parts", "arrangement"):
+            if rel.get("target-type") != "work" or kind not in ("parts", "arrangement"):
                 continue
             target = rel.get("work") or {}
             if not target.get("id"):
@@ -254,7 +276,7 @@ class WorkInfo:
                 disambiguation=target.get("disambiguation") or "",
             )
             backward = rel.get("direction") == "backward"
-            if rel.get("type") == "arrangement":
+            if kind == "arrangement":
                 # Forward, the works that arrange this one, which don't
                 # matter here
                 if backward:
@@ -281,6 +303,9 @@ class WorkInfo:
                     if attribute.get("type") == KEY_ATTRIBUTE and attribute.get("value")
                 )
             ),
+            lyricists=tuple(lyricists),
+            # As Picard reads them, from "languages" if it's there
+            languages=tuple(node.get("languages") or filter(None, [node.get("language")])),
         )
 
     @property
@@ -372,6 +397,14 @@ class Node:
     aliases: tuple[str, ...] | None = None
     #: See WorkInfo.keys; None when the work was not looked up.
     keys: tuple[str, ...] | None = None
+    #: See WorkInfo.lyricists and WorkInfo.languages, used for the lyricist
+    #: tags (see inherited_lyricists) but not in the JSON; None when the
+    #: work was not looked up.
+    lyricists: tuple[Artist, ...] | None = None
+    languages: tuple[str, ...] | None = None
+    #: See WorkInfo.writers, used for the lyricist tags but not in the
+    #: JSON; None when the work was not looked up.
+    writers: tuple[str, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -742,16 +775,66 @@ def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> 
     ]
 
 
+def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
+    """Librettists and lyricists of ancestor works, for performed works with words but no credit.
+
+    MusicBrainz often credits an opera's librettist to the opera and its
+    acts, but not to all of its numbers: "Die Zauberflöte: Akt II. „Tamino
+    mein! O welch Glück!”" credits no one, though the numbers around it
+    credit Emanuel Schikaneder. Each performed work that credits no one for
+    its words takes the librettists and lyricists of its nearest ancestor
+    that has some, but only when MusicBrainz gives it a language, and one
+    other than NO_WORDS_LANGUAGE: "Die Zauberflöte: Ouvertüre" has no words,
+    and neither does a performance marked INSTRUMENTAL_ATTRIBUTE, for which
+    Picard writes no lyricists either. A work credited to writers,
+    MusicBrainz's credit for words and music together, as many songs are,
+    credits its words already.
+    """
+    result: dict[str, Artist] = {}
+    for segment in segments:
+        work = segment.performed
+        has_words = any(language != NO_WORDS_LANGUAGE for language in work.languages or ())
+        credited = work.lyricists or work.writers
+        if credited or not has_words or INSTRUMENTAL_ATTRIBUTE in segment.attributes:
+            continue
+        for node in reversed(segment.path[:-1]):
+            if node.lyricists:
+                for artist in node.lyricists:
+                    result.setdefault(artist.id, artist)
+                break
+    return tuple(result.values())
+
+
+def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
+    """Add inherited lyricists (see inherited_lyricists) to lyricist and _lyricistsort.
+
+    Picard writes no IDs for lyricists, so a lyricist already in the tag by
+    name is not added again: a track of two numbers, only one crediting
+    Schikaneder, has him once, and tags written again get nothing twice.
+    Other values are left as they are.
+    """
+    present = set(metadata.getall("lyricist"))
+    extra = [artist for artist in inherited_lyricists(segments) if artist.name not in present]
+    if not extra:
+        return
+    metadata["lyricist"] = [*metadata.getall("lyricist"), *(artist.name for artist in extra)]
+    metadata["~lyricistsort"] = [
+        *metadata.getall("~lyricistsort"),
+        *(artist.sort_name or artist.name for artist in extra),
+    ]
+
+
 def apply_tags(
     metadata: MetadataLike, segments: Sequence[Segment], recording_title: str | None = None
 ) -> None:
-    """Write the work, movement and work_hierarchy tags, and inherited composers.
+    """Write the work, movement and work_hierarchy tags, and inherited composers and lyricists.
 
     Tags that do not apply are deleted so stale values are removed from files.
     The work_hierarchy tag only describes the works MusicBrainz links, so a
     work and movement read from titles instead (see title_tags) only go in
     the standard tags, and the work has no ID for the _workid variable.
-    Composers are added as apply_composer_tags describes.
+    Composers and lyricists are added as apply_composer_tags and
+    apply_lyricist_tags describe.
     """
     segments = with_excerpts(segments, recording_title)
     from_titles = title_tags(segments, recording_title)
@@ -766,6 +849,7 @@ def apply_tags(
         else:
             _write_standard_tags(metadata, from_titles)
     apply_composer_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments)
 
 
 def _write_standard_tags(metadata: MetadataLike, tags: StandardTags) -> None:
@@ -876,6 +960,9 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
             arrangement_of=info.arrangement_of if info else None,
             aliases=info.aliases if info else None,
             keys=info.keys if info else None,
+            lyricists=info.lyricists if info else None,
+            languages=info.languages if info else None,
+            writers=info.writers if info else None,
         )
         nodes.append(node)
         parent = node

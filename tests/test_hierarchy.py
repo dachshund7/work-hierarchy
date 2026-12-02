@@ -20,10 +20,12 @@ from hierarchy import (
     _catalogue_numbers,
     _numeral_value,
     apply_composer_tags,
+    apply_lyricist_tags,
     apply_recording_date,
     apply_tags,
     display_name,
     inherited_composers,
+    inherited_lyricists,
     is_catch_all,
     performances,
     recording_date,
@@ -41,9 +43,27 @@ def recording(release: str, disc: int, number: int) -> dict:
     return medium["tracks"][number - 1]["recording"]
 
 
-def work(work_id, title, parents=(), parts=(), type=None, composers=(), writers=()):
+def work(
+    work_id,
+    title,
+    parents=(),
+    parts=(),
+    type=None,
+    composers=(),
+    writers=(),
+    lyricists=(),
+    languages=(),
+):
     return WorkInfo(
-        work_id, title, type, tuple(parents), tuple(parts), tuple(composers), writers=tuple(writers)
+        work_id,
+        title,
+        type,
+        tuple(parents),
+        tuple(parts),
+        tuple(composers),
+        writers=tuple(writers),
+        lyricists=tuple(lyricists),
+        languages=tuple(languages),
     )
 
 
@@ -1365,6 +1385,191 @@ def test_apply_composer_tags_leaves_tags_alone_when_nothing_is_inherited():
     segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
     metadata = FakeMetadata()
     apply_composer_tags(metadata, segments)
+    assert metadata == {}
+    assert metadata.deleted == set()
+
+
+# Lyricists inherited from parent works
+
+SCHIKANEDER_ID = "86104c7c-cda4-4798-a4ab-104318c7ae9c"
+
+
+def test_sung_work_without_lyricists_inherits_its_parents():
+    # „Tamino mein! O welch Glück!”, in German, credits no librettist
+    segments = resolve(performances(recording("zauberfloete", 2, 15)), ALL_WORKS).segments
+
+    [schikaneder] = inherited_lyricists(segments)
+    assert (schikaneder.id, schikaneder.name) == (SCHIKANEDER_ID, "Emanuel Schikaneder")
+    # The sort name comes from the act's lookup.
+    assert schikaneder.sort_name == "Schikaneder, Emanuel"
+
+
+def test_works_without_words_inherit_no_lyricists():
+    # The Ouvertüre, whose language is "zxx"
+    segments = resolve(performances(recording("zauberfloete", 1, 1)), ALL_WORKS).segments
+    assert inherited_lyricists(segments) == ()
+
+
+def test_works_with_lyricists_inherit_none():
+    segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
+    assert inherited_lyricists(segments) == ()
+
+
+OPERA_WITH_LIBRETTIST = {
+    "t": work("t", "Opera", lyricists=[SCHIKANEDER], languages=["deu"]),
+}
+
+
+@pytest.mark.parametrize(
+    ("languages", "attributes", "inherited"),
+    [
+        (["deu"], [], (SCHIKANEDER,)),
+        # Words in several languages, one of them German
+        (["ita", "deu"], [], (SCHIKANEDER,)),
+        # No words
+        (["zxx"], [], ()),
+        # Unknown, as for "Le nozze di Figaro: Finale Atto I. »Mora, mora«"
+        ([], [], ()),
+        # A performance without the words
+        (["deu"], ["instrumental"], ()),
+    ],
+)
+def test_lyricists_are_inherited_by_works_with_words(languages, attributes, inherited):
+    number = work("n", "Opera: No. 1", parents=[link("t", "Opera", 1)], languages=languages)
+    segments = resolve(performed(number, attributes=attributes), OPERA_WITH_LIBRETTIST).segments
+    assert inherited_lyricists(segments) == inherited
+
+
+def test_works_credited_to_writers_inherit_no_lyricists():
+    # A writer credits the words as well as the music
+    song = work(
+        "n", "Opera: Song", parents=[link("t", "Opera", 1)], writers=["x"], languages=["eng"]
+    )
+    segments = resolve(performed(song), OPERA_WITH_LIBRETTIST).segments
+    assert inherited_lyricists(segments) == ()
+
+
+def test_nearest_ancestor_with_lyricists_wins():
+    lyricist = Artist("l", "Lyricist")
+    top = work("t", "Opera", lyricists=[SCHIKANEDER])
+    act = work("a", "Opera: Act I", parents=[link("t", "Opera")], lyricists=[lyricist])
+    scene = work("s1", "Opera: Act I: Scene 1", parents=[link("a", "Opera: Act I")])
+    number = work(
+        "n", "Opera: Act I: Scene 1: No. 1", parents=[link("s1", "Scene 1", 1)], languages=["deu"]
+    )
+    works = {w.id: w for w in (top, act, scene)}
+
+    segments = resolve(performed(number), works).segments
+
+    assert inherited_lyricists(segments) == (lyricist,)
+
+
+def test_no_lyricists_are_inherited_from_works_not_looked_up():
+    segments = resolve(performances(recording("zauberfloete", 2, 15)), {}).segments
+    assert inherited_lyricists(segments) == ()
+
+
+def test_lyricists_are_read_from_librettist_and_lyricist_credits():
+    def credit(kind, artist_id, name):
+        artist = {"id": artist_id, "name": name, "sort-name": name}
+        return {"target-type": "artist", "type": kind, "artist": artist}
+
+    node = {
+        "id": "w",
+        "title": "Song",
+        "languages": ["deu"],
+        "relations": [
+            credit("librettist", "a", "Librettist"),
+            credit("lyricist", "b", "Lyricist"),
+            credit("lyricist", "b", "Lyricist"),
+            # Words and music, which Picard writes to writer, and the music
+            credit("writer", "c", "Writer"),
+            credit("composer", "d", "Composer"),
+        ],
+    }
+
+    info = WorkInfo.from_json(node, lambda artist: (artist["name"].upper(), artist["name"]))
+
+    assert [(artist.id, artist.name) for artist in info.lyricists] == [
+        ("a", "LIBRETTIST"),
+        ("b", "LYRICIST"),
+    ]
+    assert info.languages == ("deu",)
+
+
+@pytest.mark.parametrize(
+    ("node", "languages"),
+    [
+        ({"language": "deu", "languages": ["deu"]}, ("deu",)),
+        ({"language": "mul", "languages": ["deu", "ita"]}, ("deu", "ita")),
+        # As in responses from before MusicBrainz gave works several languages
+        ({"language": "deu"}, ("deu",)),
+        ({"language": None, "languages": []}, ()),
+    ],
+)
+def test_languages_of_works(node, languages):
+    assert WorkInfo.from_json({"id": "w", **node}).languages == languages
+
+
+def test_apply_lyricist_tags_adds_to_picards():
+    linked = work("l", "Song", lyricists=[Artist("o", "Other")])
+    unlinked = work("u", "Opera: No. 1", parents=[link("t", "Opera", 1)], languages=["deu"])
+    segments = resolve(performed(linked, unlinked), OPERA_WITH_LIBRETTIST).segments
+    metadata = FakeMetadata()
+    # As Picard tags it, from the linked work's lyricist.
+    metadata["lyricist"] = ["Other"]
+    metadata["~lyricistsort"] = ["Other"]
+
+    apply_lyricist_tags(metadata, segments)
+
+    expected = {
+        "lyricist": ["Other", "Emanuel Schikaneder"],
+        "~lyricistsort": ["Other", "Schikaneder, Emanuel"],
+    }
+    assert metadata == expected
+    # Applying again, as each level of ancestors arrives, adds nothing.
+    apply_lyricist_tags(metadata, segments)
+    assert metadata == expected
+
+
+def test_lyricists_already_tagged_are_not_added_again():
+    # Two numbers, „Die Strahlen der Sonne vertreiben die Nacht” crediting
+    # no librettist and „Heil sei euch Geweihten” crediting Schikaneder
+    number = recording("zauberfloete", 2, 20)
+    segments = resolve(performances(number), ALL_WORKS).segments
+    assert [artist.name for artist in inherited_lyricists(segments)] == ["Emanuel Schikaneder"]
+    metadata = FakeMetadata()
+    # As Picard tags it, from the second number's credit
+    metadata["lyricist"] = ["Emanuel Schikaneder"]
+    metadata["~lyricistsort"] = ["Schikaneder, Emanuel"]
+
+    apply_lyricist_tags(metadata, segments)
+
+    assert metadata["lyricist"] == ["Emanuel Schikaneder"]
+    assert metadata["~lyricistsort"] == ["Schikaneder, Emanuel"]
+
+
+def test_lyricists_without_a_sort_name_are_sorted_by_name():
+    unnamed = Artist("x", "Librettist")
+    opera = {"t": work("t", "Opera", lyricists=[unnamed])}
+    number = work("n", "Opera: No. 1", parents=[link("t", "Opera", 1)], languages=["ita"])
+    metadata = FakeMetadata()
+    apply_lyricist_tags(metadata, resolve(performed(number), opera).segments)
+    assert metadata == {"lyricist": ["Librettist"], "~lyricistsort": ["Librettist"]}
+
+
+def test_apply_tags_adds_inherited_lyricists():
+    metadata = FakeMetadata()
+    segments = resolve(performances(recording("zauberfloete", 2, 15)), ALL_WORKS).segments
+    apply_tags(metadata, segments)
+    assert metadata["lyricist"] == ["Emanuel Schikaneder"]
+    assert metadata["~lyricistsort"] == ["Schikaneder, Emanuel"]
+
+
+def test_apply_lyricist_tags_leaves_tags_alone_when_nothing_is_inherited():
+    segments = resolve(performances(recording("zauberfloete", 1, 1)), ALL_WORKS).segments
+    metadata = FakeMetadata()
+    apply_lyricist_tags(metadata, segments)
     assert metadata == {}
     assert metadata.deleted == set()
 

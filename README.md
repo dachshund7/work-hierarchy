@@ -48,9 +48,9 @@ on both of these in **Options → Metadata**:
   Ilyich" gives "Pyotr Ilyich Tchaikovsky". Names already in Latin letters
   stay as they are.
 
-The composers this plugin adds from parent works, and the composers in its
-`work_hierarchy` tag, are named the same way as the ones Picard writes, so
-they all match whichever options are on.
+The composers and lyricists this plugin adds from parent works, and the
+composers in its `work_hierarchy` tag, are named the same way as the ones
+Picard writes, so they all match whichever options are on.
 
 ## Installing
 
@@ -168,6 +168,18 @@ The rules:
   composers Picard set for the track's other works, named the way Picard
   names the composers it sets itself (see [Composer names in other
   scripts](#composer-names-in-other-scripts)).
+- In the same way, when a performed work with words credits no librettist,
+  lyricist or writer, but a work above it does, the nearest such work's
+  librettists and lyricists are added to `lyricist` and `_lyricistsort`, after
+  any Picard set, and once each by name, as Picard writes no IDs for them. On
+  one recording of Die Zauberflöte, "Die Zauberflöte: Akt II. „Tamino mein! O
+  welch Glück!” (Pamina, Tamino)" credits no one, though the numbers around it
+  credit Emanuel Schikaneder, so it takes Schikaneder from "Die Zauberflöte,
+  K. 620: Akt II". A work has words if MusicBrainz gives it a language other
+  than "[No lyrics]": the Ouvertüre and "Marsch der Priester" take no
+  lyricist, and nor does a work whose language MusicBrainz doesn't give, or a
+  recording marked "instrumental", for which Picard writes no lyricists
+  either.
 - `recordingdate` runs from the earliest to the latest date MusicBrainz gives
   the recording's performance of its works and the sessions of its players,
   singers and conductors, and of its recording, balance and sound

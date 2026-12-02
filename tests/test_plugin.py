@@ -271,6 +271,25 @@ def test_inherited_composers_are_named_as_picard_names_composers(picard_env):
     assert names == {("Wolfgang Amadeus Mozart", "Mozart, Wolfgang Amadeus")}
 
 
+def test_lyricist_is_inherited_by_sung_works(picard_env):
+    album = start_album_load(load_fixture("zauberfloete"))
+    picard_env.web.serve()
+
+    schikaneder = {"lyricist": ["Emanuel Schikaneder"], "~lyricistsort": ["Schikaneder, Emanuel"]}
+    # „Tamino mein! O welch Glück!”, which credits no librettist
+    assert tags(track(album, 2, 15), "lyricist", "~lyricistsort") == schikaneder
+    # As Picard tagged it, from the number's own credit
+    assert tags(track(album, 1, 2), "lyricist", "~lyricistsort") == schikaneder
+    # One number crediting him and one not
+    assert tags(track(album, 2, 20), "lyricist", "~lyricistsort") == schikaneder
+    # The Ouvertüre and "Marsch der Priester", which have no words
+    for disc in (1, 2):
+        assert tags(track(album, disc, 1), "lyricist", "~lyricistsort") == {
+            "lyricist": [],
+            "~lyricistsort": [],
+        }
+
+
 def test_later_processors_see_the_complete_tags(picard_env):
     seen = {}
 
