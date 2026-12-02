@@ -92,6 +92,32 @@ class FakeMetadata(dict):
             ("No. 1 Introduktion", None),
         ),
         ("Die Zauberflöte: Ouvertüre", "Die Zauberflöte, K. 620", 1, ("Ouvertüre", None)),
+        # A part number after a shortened prefix is the part's own, though
+        # the parent's title has the same word further on.
+        ("Die Zauberflöte: I. Ouvertüre", "Die Zauberflöte, K. 620: Akt I", 1, ("Ouvertüre", 1)),
+        (
+            "Die Zauberflöte: I. Ouvertüre",
+            "Die Zauberflöte, K. 620: Akt I",
+            2,
+            ("I. Ouvertüre", None),
+        ),
+        ("Kantate: 4. Versus III", "Kantate, BWV 4", 4, ("Versus III", 4)),
+        # Unless the parent's level is numbered, and the parent's title goes
+        # on as the part's does.
+        (
+            "Requiem: I. oddíl: III. Sequentia: Quid sum miser",
+            "Requiem, op. 89, B. 165: I. oddíl",
+            3,
+            ("Sequentia: Quid sum miser", 3),
+        ),
+        (
+            "Die Walküre: 2. Aufzug. Vorspiel",
+            "Die Walküre, WWV 86B: 2. Aufzug",
+            1,
+            ("Vorspiel", None),
+        ),
+        # A catalogue's letter isn't a part number.
+        ("Impromptus, D. 899: No. 1", "Impromptus, op. 90, D. 899", 1, ("No. 1", None)),
         ("Symphony No. 5: III. Scherzo", "Symphony no. 5 in C minor, op. 67", 3, ("Scherzo", 3)),
         # Case and accents are ignored when matching the prefix.
         ("Messe Solennelle: Kyrie", "Messe solennelle", 1, ("Kyrie", None)),

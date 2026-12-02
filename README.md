@@ -116,7 +116,13 @@ The rules:
   number like "V." when it matches the movement's position. MusicBrainz often
   titles parts with a shortened form of the parent's title ("Die Zauberflöte:
   Akt I. No. 1 …" under "Die Zauberflöte, K. 620: Akt I"), so the match allows
-  words to be skipped.
+  words to be skipped. A number straight after the shortened title is the
+  part's own, though the parent's title has it further on: "Die
+  Zauberflöte: I. Ouvertüre" under "Die Zauberflöte, K. 620: Akt I" is
+  "Ouvertüre", number I, not a part of "Akt I". It's the parent's when the
+  parent's title goes on as the part's does, as a numbered level's does:
+  "Requiem: I. oddíl: III. Sequentia: Quid sum miser" under "Requiem, op.
+  89, B. 165: I. oddíl" is "Sequentia: Quid sum miser", number III.
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal

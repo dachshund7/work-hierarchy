@@ -1016,7 +1016,14 @@ def _parent_prefix_end(child: str, parent: str) -> int:
     620") and be followed by a separator, possibly after closing quotes,
     brackets or other punctuation. A comma or period followed by the
     parent's next word is the parent's own, as in "no. 14" or "K. 620", so
-    the child is still quoting it there. Returns 0 when there is no prefix.
+    the child is still quoting it there. A part number straight after a
+    separator, which the parent's title has only further on, past words the
+    child skipped, is the child's own: "I." in "Die Zauberflöte: I.
+    Ouvertüre" under "Die Zauberflöte, K. 620: Akt I" isn't the "I" of "Akt
+    I". It's the parent's when the parent's next word follows it, though,
+    as the parent's level is numbered too: "Requiem: I. oddíl: III.
+    Sequentia" under "Requiem, op. 89, B. 165: I. oddíl" quotes it to "I.
+    oddíl". Returns 0 when there is no prefix.
     """
     parent_words = [_fold(word) for word in _WORD_RE.findall(parent)]
     if not parent_words:
@@ -1030,10 +1037,21 @@ def _parent_prefix_end(child: str, parent: str) -> int:
                 return 0
             index = 1
         else:
+            searched_from = index
             while index < len(parent_words) and parent_words[index] != word:
                 index += 1
             if index == len(parent_words):
                 break
+            skipped = index > searched_from
+            if skipped and match.start() == end and _starts_with_number(child[end:]):
+                following = _WORD_RE.search(child, match.end())
+                quoted = (
+                    following is not None
+                    and index + 1 < len(parent_words)
+                    and _fold(following.group()) == parent_words[index + 1]
+                )
+                if not quoted:
+                    break
             index += 1
         rest = _BEFORE_SEPARATOR_RE.sub("", child[match.end() :])
         separator = rest[:1]
@@ -1051,6 +1069,12 @@ def _parent_prefix_end(child: str, parent: str) -> int:
             continue
         end = len(child) - len(remainder)
     return end
+
+
+def _starts_with_number(title: str) -> bool:
+    """Whether a title starts with a part number, as "V. Passepied I" does."""
+    match = _NUMERAL_RE.match(title)
+    return match is not None and _numeral_value(match.group("num")) is not None
 
 
 def _fold(text: str) -> str:
