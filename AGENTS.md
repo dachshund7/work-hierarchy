@@ -1,0 +1,147 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+Work Hierarchy is a MusicBrainz Picard 3 plugin that tags classical music with
+its full work and movement hierarchy (opera → act → number, suite → several
+movements in one track, and so on). The repository *is* the plugin: Picard
+installs it by cloning it and loads `MANIFEST.toml` and `__init__.py` from the
+top level, so every committed file ships to users.
+
+`README.md` is the specification. Its "What gets written" rules and its
+`work_hierarchy` field reference describe every behaviour the code has. Read
+the relevant rule before changing behaviour, and update it in the same commit.
+
+## Commands
+
+```sh
+uv sync                                  # Python 3.14 dev env, with Picard 3.0.2
+uv run pytest                            # whole suite, a few seconds
+uv run pytest tests/test_hierarchy.py::test_display_name
+uv run pytest -k soundtrack
+uv run ruff check . && uv run ruff format --check .
+uv run ty check
+uv run scripts/fetch_fixtures.py         # re-download fixtures from MusicBrainz (network)
+```
+
+All of these pass on a clean tree.
+
+## Two Python versions
+
+The dev environment is Python 3.14, but the plugin runs in the interpreter
+bundled with Picard, Python 3.10+. The plugin's files (`__init__.py`,
+`hierarchy.py`) must stay 3.10-compatible; ruff (`target-version = "py310"`)
+and ty (`python-version = "3.10"`) enforce it. `tests/` and `scripts/` may use
+3.14.
+
+## Architecture
+
+- **`hierarchy.py`**: all resolution, naming and tag logic, as functions
+  over MusicBrainz web service JSON. It must not import Picard or Qt: the
+  tests import it directly, and `scripts/fetch_fixtures.py` loads it by file
+  path. It writes tags through the `MetadataLike` protocol.
+- **`__init__.py`**: the Picard side: metadata processors, the work lookups,
+  and how they hold up Picard's album loading. It imports `.hierarchy`
+  relatively, so it only imports as a package inside Picard. The root
+  `conftest.py` stops pytest importing it, and ty ignores its unresolved
+  import.
+
+How a release is tagged:
+
+1. With "Use track relationships", Picard's release JSON gives each recording
+   the works it performs and each work's *immediate* parent only.
+2. `process_album` (album metadata processor) builds `performances()` for each
+   recording and starts an `AncestorLookup`. While lookups are pending it holds
+   a CRITICAL album task, so Picard doesn't create the tracks until the
+   hierarchy is complete.
+3. `AncestorLookup._advance` loops: it calls `resolve()` on each recording with
+   the works known so far, and `resolve()` reports what is still missing, in
+   three stages: `unknown` (the next ancestors up), then `arranged` (the works
+   that numbered parts arrange, needed to decide `work_index`), then `whole`
+   (works performed whole, for their aliases). Missing works come from the
+   `WorkStore` cache, or else are requested. `resolve()` is pure and runs again
+   each round, so it alone decides what to look up next.
+4. When nothing is missing, `finished()` completes the task and calls
+   `album._finalize_loading`. `process_track` (track metadata processor) then
+   resolves each track against the album's works and calls `apply_tags`.
+5. Standalone recordings ("non-album tracks") finish loading before their
+   lookups return. They are tagged at once with what is known, then tagged
+   again by `_update_standalone_track`, which reruns the tagger scripts and
+   keeps edits made in Picard meanwhile.
+
+Each recording is resolved on its own. Which level is "the work"
+(`_work_index`, the catalogue-number rule) depends on the other works in the
+same track, never on other tracks.
+
+`WorkStore` is a single module-level instance. It merges concurrent requests
+for a work and caches the raw responses for 10 minutes. It keeps the raw JSON,
+not `WorkInfo`, so composers are named afresh under Picard's current
+translation options. It also fails pending lookups when the web service drops
+requests without calling their handlers, so an album never waits forever.
+
+Failures degrade but never block: exceptions in lookups or resolution are
+logged, the levels known so far are used, and the album still loads. Picard's
+Stop button is the exception: albums still loading are left stopped.
+
+The plugin relies on some Picard internals: `picard.mbjson._translate_artist_node`
+(guarded, falling back to `main_names`), `album._pending_tasks` and
+`album._finalize_loading`. It calls `album.add_task` rather than
+`api.add_album_task` on purpose. The latter gives blocking tasks a 30 second
+timeout, which rate-limited lookups for a box set can exceed. When the pinned
+`picard` version changes, `tests/test_plugin.py` is what catches breakage.
+
+## Tests
+
+- `tests/test_hierarchy.py`: the logic, against real MusicBrainz JSON and
+  hand-built works (helpers `work()`, `link()`, `performed()`, `FakeMetadata`).
+- `tests/test_plugin.py`: the plugin, loaded by Picard's own plugin classes
+  and running inside Picard 3's real album and track loading. Only the
+  application object and the web service are faked. Lookups queue on
+  `FakeWebService` until a test calls `picard_env.web.serve()` (optionally
+  with `fail=`), which answers them from `tests/fixtures/works/<id>.json`.
+  Load an album with `start_album_load(load_fixture("zauberfloete"))`.
+- `tests/test_install.py`: commits the working tree (tracked, plus untracked
+  files that aren't ignored) to a fresh repository and installs it through
+  Picard's plugin manager in a subprocess. It fails if a file the plugin needs
+  is ignored.
+- Shared helpers live in `tests/support.py`, imported as `from support import
+  …`. Don't import them from `conftest`: the root `conftest.py` makes that
+  name ambiguous.
+
+Fixtures are real MusicBrainz data, trimmed to what Picard and the plugin read.
+To cover a new case, add the release to `RELEASES` or the work ID to `WORKS` in
+`scripts/fetch_fixtures.py` and run it, rather than writing JSON by hand. It
+downloads every fixture again, so check the diff for MusicBrainz edits that
+change existing results. Fixtures are saved without aliases, so tests of
+aliases build their work nodes inline.
+
+## Conventions
+
+- **No settings.** The plugin deliberately has no options: the tags are meant
+  to be right as they are.
+- **The `work_hierarchy` JSON** (`FORMAT_VERSION`, `Node.to_json`,
+  `Segment.to_json`): new fields may be added freely. Bump the format version
+  only when an existing field changes meaning. Document every field in the
+  README.
+- **Tags that don't apply are deleted**, so stale values leave the files. The
+  one exception: when "Use track relationships" is off, `process_track`
+  leaves all tags alone.
+- **Versions.** The version appears in `MANIFEST.toml`, `pyproject.toml`,
+  `uv.lock` (refreshed by `uv lock`) and the expected output in
+  `tests/test_install.py`. Change all four together. A new tag or JSON field
+  bumps the minor version, a fix bumps the patch version, and docs-only
+  changes don't bump it. `long_description` in `MANIFEST.toml` summarises the
+  features for Picard's plugin list, so keep it current.
+- **Writing style.** Docstrings, comments, the README and commit messages are
+  plain English. They explain *why* with a concrete MusicBrainz example, a
+  real work title such as "Die Zauberflöte, K. 620: Akt I". Commit subjects are
+  imperative and describe behaviour, not code ("Don't take the songs a
+  soundtrack uses for its movements"). Commit bodies explain the MusicBrainz
+  case that prompted the change.
+
+## Trying changes in Picard
+
+In Picard 3, go to Options → Plugins → Install plugin… → **Local**, choose this
+directory and tick **Load in-place (ignore git)**. Changes take effect the next
+time Picard starts. Uninstall any copy installed from GitHub first, since both
+copies have the same UUID.
