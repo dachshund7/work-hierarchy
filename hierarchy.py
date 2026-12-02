@@ -53,12 +53,15 @@ MOVEMENT_TAGS = ("movement", "movementnumber", "movementtotal", "showmovement")
 RECORDING_DATE_TAG = "recordingdate"
 
 #: The relationships of a recording to artists whose dates are when it was
-#: made: those of the players, singers and conductors, and the recording
-#: engineer's. Others can be later, like a mix, or about the release, like
-#: the phonographic copyright.
+#: made: those of the players, singers and conductors, and of the engineers
+#: who work at the sessions, the recording, balance and sound engineers.
+#: Classical recordings often credit a balance engineer, the one at the
+#: desk who sets the balance of the microphones, rather than a recording
+#: engineer. Other dates can be later, like a mix, or about the release,
+#: like the phonographic copyright.
 _SESSION_ARTIST_TYPES = frozenset({
-    "chorus master", "concertmaster", "conductor", "instrument", "performer",
-    "performing orchestra", "recording", "vocal",
+    "balance", "chorus master", "concertmaster", "conductor", "instrument", "performer",
+    "performing orchestra", "recording", "sound", "vocal",
 })  # fmt: skip
 
 #: Attribute of the "parts" relationship that marks a grouping of separate
@@ -443,21 +446,57 @@ def recording_date(recording: Mapping[str, Any]) -> str | None:
     loads with "Use track relationships". The result runs from the earliest
     to the latest of them, as an ISO 8601 interval, "1937-11-08/1938-03-08",
     or is a single date when they're all the same. Dates can be partial,
-    such as "2011-12" or "1992". None when no relationship has a date.
+    such as "2011-12" or "1992". A partial date that contains a more exact
+    one of another relationship is left out: a conductor's "2011-12",
+    beside players' sessions on 2011-12-05 to 2011-12-07, is the same
+    sessions given less precisely, not a sign they began earlier. A
+    relationship's own begin and end are the two ends of a range, though:
+    a performance from "2011-12" to "2011-12-07" began some time in
+    December. So a begin is compared only with begins, and an end with
+    ends, and only with a date in its own relationship's range: sessions
+    from "1990" to "1990-02" ended before one on "1990-05-03", so the two
+    give "1990/1990-05-03". None when no relationship has a date.
     """
-    dates = []
+    # Each relationship's begin and end: one with only one of them began
+    # and ended then. Unique, as each player credited with the same
+    # sessions repeats them.
+    spans: set[tuple[str, str]] = set()
     for rel in recording.get("relations") or ():
         target, kind = rel.get("target-type"), rel.get("type")
         if (target, kind) != ("work", "performance") and not (
             target == "artist" and kind in _SESSION_ARTIST_TYPES
         ):
             continue
-        dates.extend(date for date in (rel.get("begin"), rel.get("end")) if date)
-    if not dates:
+        begin: str = rel.get("begin") or ""
+        end: str = rel.get("end") or ""
+        if begin or end:
+            spans.add((begin or end, end or begin))
+    if not spans:
         return None
-    # ISO dates sort in time order, a partial one before the days it covers
-    first, last = min(dates), max(dates)
+    begins = [
+        begin
+        for begin, end in spans
+        if not any(_within(other, begin) and other <= _last_day(end) for other, _ in spans)
+    ]
+    ends = [
+        end
+        for begin, end in spans
+        if not any(_within(other, end) and _last_day(other) >= begin for _, other in spans)
+    ]
+    # A partial date sorts before the dates within it, as it starts with
+    # them, but ends after them
+    first, last = min(begins), max(ends, key=_last_day)
     return first if first == last else f"{first}/{last}"
+
+
+def _within(date: str, partial: str) -> bool:
+    """Whether a date is a more exact one within a partial date: "2011-12-05" in "2011-12"."""
+    return date.startswith(f"{partial}-")
+
+
+def _last_day(date: str) -> str:
+    """A date with the month and day it lacks sorting last, as "2011-12-99" for "2011-12"."""
+    return (date + "-99-99")[:10]
 
 
 def apply_recording_date(metadata: MetadataLike, recording: Mapping[str, Any]) -> None:

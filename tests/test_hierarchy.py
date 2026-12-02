@@ -1332,8 +1332,60 @@ def test_recording_date_from_the_sessions_of_the_artists():
             dated("place", "recorded at", "2010"),
         ]
     }
-    # A partial date sorts before the days in it
-    assert recording_date(recording) == "2011-12/2011-12-07"
+    # The conductor's month is the same sessions, given less precisely
+    assert recording_date(recording) == "2011-12-05/2011-12-07"
+
+
+@pytest.mark.parametrize("engineer", ["recording", "balance", "sound"])
+def test_recording_date_from_the_engineers_at_the_sessions(engineer):
+    recording = {
+        "relations": [
+            dated("artist", engineer, "1975-06-02", "1975-06-04"),
+            dated("artist", "mastering", "1975-09"),
+        ]
+    }
+    assert recording_date(recording) == "1975-06-02/1975-06-04"
+
+
+@pytest.mark.parametrize(
+    ("dates", "expected"),
+    [
+        # A partial date containing an exact one says no more about when,
+        # before or after it
+        (["1980-05-14", "1980"], "1980-05-14"),
+        (["1980", "1980-05", "1980-05-14"], "1980-05-14"),
+        # Partial dates that contain no other still count, at either end
+        (["2011-11", "2011-12-05"], "2011-11/2011-12-05"),
+        (["1980-05-14", "1981"], "1980-05-14/1981"),
+        (["1980", "1981-02", "1981-02-10"], "1980/1981-02-10"),
+    ],
+)
+def test_recording_date_with_partial_dates(dates, expected):
+    relations = [dated("artist", "performer", date) for date in dates]
+    assert recording_date({"relations": relations}) == expected
+
+
+@pytest.mark.parametrize(
+    ("spans", "expected"),
+    [
+        # A range given less exactly at its start began some time then
+        ([("2011-12", "2011-12-07")], "2011-12/2011-12-07"),
+        # Each player credited with it
+        ([("2011-12", "2011-12-07"), ("2011-12", "2011-12-07")], "2011-12/2011-12-07"),
+        # And a conductor's month beside it
+        ([("2011-12", "2011-12-07"), ("2011-12", None)], "2011-12/2011-12-07"),
+        # Or at its end
+        ([("2011-12-05", "2011-12")], "2011-12-05/2011-12"),
+        # A partial date isn't the same sessions as a more exact one outside
+        # its relationship's range: these sessions ended before 1990-05-03
+        ([("1990", "1990-02"), ("1990-05-03", None)], "1990/1990-05-03"),
+        # and these two ranges, each partial at one end, cover all of 2011
+        ([("2011", "2011-03"), ("2011-06-01", "2011")], "2011"),
+    ],
+)
+def test_recording_date_keeps_the_range_of_each_relationship(spans, expected):
+    relations = [dated("artist", "performer", begin, end) for begin, end in spans]
+    assert recording_date({"relations": relations}) == expected
 
 
 def test_recording_date_of_a_single_day():

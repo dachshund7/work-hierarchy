@@ -161,9 +161,19 @@ The rules:
   scripts](#composer-names-in-other-scripts)).
 - `recordingdate` runs from the earliest to the latest date MusicBrainz gives
   the recording's performance of its works and the sessions of its players,
-  singers, conductors and recording engineer, as an ISO 8601 interval
+  singers and conductors, and of its recording, balance and sound
+  engineers, who work at the sessions too, as an ISO 8601 interval
   ("1937-11-08/1938-03-08"), or is a single date when they're the same. The
-  dates can be partial ("2011-12", "1992"). The dates of other relationships
+  dates can be partial ("2011-12", "1992"). A partial date that contains a
+  more exact one of another relationship is left out, as the same sessions
+  given less precisely: a conductor's "2011-12" beside players' sessions on
+  2011-12-05 to 2011-12-07 gives "2011-12-05/2011-12-07". A relationship's
+  own begin and end are kept, as the two ends of a range: sessions from
+  "2011-12" to "2011-12-07" give "2011-12/2011-12-07", as they began some
+  time in December. A partial date is only left out for a more exact date
+  in its own relationship's range: sessions from "1990" to "1990-02" ended
+  before one on "1990-05-03", so the two give "1990/1990-05-03". The dates
+  of other relationships
   are left out, as they can be later (a mix) or about the release (the
   phonographic copyright). Picard's `date` is the release date, and
   `originaldate` the first release's, which for a reissue is the closer of
