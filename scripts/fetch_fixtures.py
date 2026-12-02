@@ -102,9 +102,9 @@ OPTIONAL_KEYS = {
 }  # fmt: skip
 
 
-#: The credits of works the plugin reads: for the music, the words and the
-#: arrangement, and "writer", for both music and words.
-CREDITS = {*hierarchy._CREDIT_TAGS, "writer"}
+#: The credits of works the plugin reads: for the music, the words, both
+#: together ("writer"), and the arrangement.
+CREDITS = set(hierarchy._CREDIT_TAGS)
 
 
 def trim(node):

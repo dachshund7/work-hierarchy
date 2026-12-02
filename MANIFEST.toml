@@ -18,9 +18,9 @@ from the track's title.
 Writes the standard `work`, `movement`, `movementnumber`, `movementtotal` and
 `showmovement` tags, plus a `work_hierarchy` tag holding a JSON description of
 every work in the track and its path from the top-level work. Performed works
-with no composer or lyricist on MusicBrainz take those of their parent work,
-though only works with words take a lyricist. A `recordingdate` tag says when
-the recording was made, from the dates MusicBrainz gives its performances.
+with no composer, writer or lyricist on MusicBrainz take those of their parent
+work, though only works with words take a lyricist. A `recordingdate` tag says
+when the recording was made, from the dates MusicBrainz gives its performances.
 Each work in the hierarchy says which work it's an arrangement of, if it is
 one, and who arranged it for which instruments, what its other names are, as
 in "Trout Quintet" for Schubert's "Forellenquintett", and what key it's in,

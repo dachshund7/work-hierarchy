@@ -23,9 +23,11 @@ from hierarchy import (
     apply_lyricist_tags,
     apply_recording_date,
     apply_tags,
+    apply_writer_tags,
     display_name,
     inherited_composers,
     inherited_lyricists,
+    inherited_writers,
     is_catch_all,
     performances,
     recording_date,
@@ -515,7 +517,10 @@ def test_cues_of_a_score_stay_its_parts():
         "score",
         "cue",
     ]
-    assert path(work("cue", "Score: Main Title", parents=up, writers=["c"])) == ["score", "cue"]
+    assert path(work("cue", "Score: Main Title", parents=up, writers=[composer])) == [
+        "score",
+        "cue",
+    ]
     uncredited = work("cue", "Score: End Credits", parents=up)
     assert path(uncredited) == ["score", "cue"]
     assert inherited_composers(resolve(performed(uncredited), works).segments) == (composer,)
@@ -1555,6 +1560,7 @@ def test_json_includes_arrangers():
 
 MOZART = Artist("b972f589-fb0e-474e-b64a-803b0364fa75", "Wolfgang Amadeus Mozart")
 SCHIKANEDER = Artist("s", "Emanuel Schikaneder", "Schikaneder, Emanuel")
+SONGWRITER = Artist("w", "Songwriter", "Songwriter, The")
 
 
 def without_composers(node: dict) -> dict:
@@ -1594,18 +1600,9 @@ def test_nearest_ancestor_with_composers_wins():
 
 def test_works_credited_to_writers_inherit_no_composers():
     # A song of a musical, credited to its writer
-    song = work("n", "Musical: Song", parents=[link("t", "Musical", 1)], writers=["x"])
+    song = work("n", "Musical: Song", parents=[link("t", "Musical", 1)], writers=[SONGWRITER])
     works = {"t": work("t", "Musical", composers=[MOZART])}
     assert inherited_composers(resolve(performed(song), works).segments) == ()
-
-
-def test_parts_of_works_credited_to_writers_inherit_no_composers():
-    # A verse of the song, which credits no one: the song's writer wrote it,
-    # not the musical's composer
-    song = work("s", "Musical: Song", parents=[link("t", "Musical", 1)], writers=["x"])
-    verse = work("v", "Musical: Song: Verse", parents=[link("s", "Musical: Song", 1)])
-    works = {"t": work("t", "Musical", composers=[MOZART]), "s": song}
-    assert inherited_composers(resolve(performed(verse), works).segments) == ()
 
 
 def test_no_composers_are_inherited_from_works_not_looked_up():
@@ -1682,6 +1679,86 @@ def test_apply_composer_tags_leaves_tags_alone_when_nothing_is_inherited():
     assert metadata.deleted == set()
 
 
+# Writers inherited from parent works
+
+
+def test_parts_of_works_credited_to_writers_inherit_their_writers():
+    # A verse of the song, which credits no one: the song's writer wrote it,
+    # not the musical's composer
+    song = work("s", "Musical: Song", parents=[link("t", "Musical", 1)], writers=[SONGWRITER])
+    verse = work("v", "Musical: Song: Verse", parents=[link("s", "Musical: Song", 1)])
+    works = {"t": work("t", "Musical", composers=[MOZART]), "s": song}
+
+    segments = resolve(performed(verse), works).segments
+
+    assert inherited_writers(segments) == (SONGWRITER,)
+    assert inherited_composers(segments) == ()
+
+
+@pytest.mark.parametrize(
+    ("languages", "attributes"),
+    [
+        (["eng"], []),
+        # Unknown, which keeps a work from taking a lyricist
+        ([], []),
+        # As Picard writes a work's own writers for these too
+        (["eng"], ["instrumental"]),
+    ],
+)
+def test_writers_are_inherited_with_or_without_words(languages, attributes):
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)], languages=languages)
+    segments = resolve(performed(verse, attributes=attributes), {"s": song}).segments
+    assert inherited_writers(segments) == (SONGWRITER,)
+
+
+def test_writers_are_inherited_only_from_the_nearest_work_crediting_the_music():
+    # The song credits a composer, which its verse takes, and not the writer
+    # of the show the song is in
+    show = work("t", "Show", writers=[SONGWRITER])
+    song = work("s", "Show: Song", parents=[link("t", "Show", 1)], composers=[MOZART])
+    verse = work("v", "Show: Song: Verse", parents=[link("s", "Show: Song", 1)])
+
+    segments = resolve(performed(verse), {"t": show, "s": song}).segments
+
+    assert inherited_composers(segments) == (MOZART,)
+    assert inherited_writers(segments) == ()
+
+
+@pytest.mark.parametrize("credit", ["composers", "writers"])
+def test_works_crediting_their_music_inherit_no_writers(credit):
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)], **{credit: [MOZART]})
+    assert inherited_writers(resolve(performed(verse), {"s": song}).segments) == ()
+
+
+def test_apply_writer_tags_adds_to_picards():
+    linked = work("l", "Other Song", writers=[Artist("o", "Other")])
+    verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)])
+    works = {"s": work("s", "Song", writers=[SONGWRITER])}
+    segments = resolve(performed(linked, verse), works).segments
+    metadata = FakeMetadata()
+    # As Picard tags it, from the linked work's writer
+    metadata["writer"] = ["Other"]
+    metadata["~writersort"] = ["Other"]
+
+    apply_writer_tags(metadata, segments)
+
+    expected = {"writer": ["Other", "Songwriter"], "~writersort": ["Other", "Songwriter, The"]}
+    assert metadata == expected
+    # Applying again, as each level of ancestors arrives, adds nothing.
+    apply_writer_tags(metadata, segments)
+    assert metadata == expected
+
+
+def test_apply_writer_tags_leaves_tags_alone_when_nothing_is_inherited():
+    segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
+    metadata = FakeMetadata()
+    apply_writer_tags(metadata, segments)
+    assert metadata == {}
+    assert metadata.deleted == set()
+
+
 # Lyricists inherited from parent works
 
 SCHIKANEDER_ID = "86104c7c-cda4-4798-a4ab-104318c7ae9c"
@@ -1736,7 +1813,7 @@ def test_lyricists_are_inherited_by_works_with_words(languages, attributes, inhe
 def test_works_credited_to_writers_inherit_no_lyricists():
     # A writer credits the words as well as the music
     song = work(
-        "n", "Opera: Song", parents=[link("t", "Opera", 1)], writers=["x"], languages=["eng"]
+        "n", "Opera: Song", parents=[link("t", "Opera", 1)], writers=[SONGWRITER], languages=["eng"]
     )
     segments = resolve(performed(song), OPERA_WITH_LIBRETTIST).segments
     assert inherited_lyricists(segments) == ()
@@ -1744,7 +1821,7 @@ def test_works_credited_to_writers_inherit_no_lyricists():
 
 def test_parts_of_works_credited_to_writers_inherit_no_lyricists():
     song = work(
-        "s", "Opera: Song", parents=[link("t", "Opera", 1)], writers=["x"], languages=["eng"]
+        "s", "Opera: Song", parents=[link("t", "Opera", 1)], writers=[SONGWRITER], languages=["eng"]
     )
     verse = work(
         "v", "Opera: Song: Verse", parents=[link("s", "Opera: Song", 1)], languages=["eng"]

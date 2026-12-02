@@ -51,9 +51,9 @@ on both of these in **Options → Metadata**:
   Ilyich" gives "Pyotr Ilyich Tchaikovsky". Names already in Latin letters
   stay as they are.
 
-The composers and lyricists this plugin adds from parent works, and the
-composers in its `work_hierarchy` tag, are named the same way as the ones
-Picard writes, so they all match whichever options are on.
+The composers, writers and lyricists this plugin adds from parent works, and
+the composers in its `work_hierarchy` tag, are named the same way as the
+ones Picard writes, so they all match whichever options are on.
 
 ## Installing
 
@@ -184,17 +184,20 @@ The rules:
   `work_hierarchy` still only describes the works MusicBrainz links.
 - Otherwise, if the recording has no work relationships, the movement tags
   and `work_hierarchy` are deleted so stale values don't linger in files.
-- When a performed work has no composer on MusicBrainz, but a work above it
-  does, the nearest such work's composers are added to `composer`,
-  `composersort` and `musicbrainz_composerid`. They're added after any
-  composers Picard set for the track's other works, named the way Picard
-  names the composers it sets itself (see [Composer names in other
-  scripts](#composer-names-in-other-scripts)). A work credited to a writer,
-  MusicBrainz's credit for words and music together, as many songs are,
-  takes none: a song of a musical, by its writer, doesn't take the
-  musical's composer, as Picard writes the writer to `writer`. Nor do its
-  parts: the nearest work above a verse of the song that credits anyone
-  is the song, and the song's writer wrote it, not the musical's composer.
+- When a performed work credits no one for its music on MusicBrainz, no
+  composer and no writer (MusicBrainz's credit for words and music
+  together, as many songs have), but a work above it does, the nearest
+  such work's composers are added to `composer`, `composersort` and
+  `musicbrainz_composerid`, and its writers to `writer` and `_writersort`.
+  They're added after any Picard set for the track's other works, the
+  writers once each by name, as Picard writes no IDs for them, and they're
+  named the way Picard names the ones it sets itself (see [Composer names
+  in other scripts](#composer-names-in-other-scripts)). A song of a
+  musical, by its writer, takes none of the musical's composers, as Picard
+  writes the writer to `writer`. A verse of the song that credits no one
+  takes the song's writer, who wrote it, and not the musical's composer,
+  who didn't. Writers are added whether the work has words or not, as
+  Picard writes a work's own writers for an instrumental recording too.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
   librettists and lyricists, none if it credits only a writer, as that

@@ -246,6 +246,29 @@ def test_composer_is_inherited_from_the_parent_work(picard_env):
     assert track(album, 1, 3).metadata.getall("musicbrainz_composerid") == [MOZART_ID]
 
 
+def test_writer_is_inherited_from_the_parent_work(picard_env):
+    # As for a verse of a song credited to its writer, which credits no one:
+    # Mozart credited as the writer of the works above track 1/2's number
+    web = picard_env.web
+    album = start_album_load(zauberfloete_with_unlinked_composer())
+    while web.queue:
+        work_id, handler = web.queue.pop(0)
+        work = load_work(work_id)
+        for rel in work.get("relations", ()):
+            if rel.get("type") == "composer":
+                rel["type"] = "writer"
+        handler(work, MagicMock(), None)
+
+    # Named and sorted as Picard writes a work's own writers
+    assert tags(track(album, 1, 2), "composer", "writer", "~writersort") == {
+        "composer": [],
+        "writer": ["Wolfgang Amadeus Mozart"],
+        "~writersort": ["Mozart, Wolfgang Amadeus"],
+    }
+    # Tracks with their own composer get no writer.
+    assert tags(track(album, 1, 3), "writer") == {"writer": []}
+
+
 def serve_with_cyrillic_mozart(web):
     """Answer the work lookups, with Mozart's name in Cyrillic, as for a composer
     whose main name on MusicBrainz is in another script."""

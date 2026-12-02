@@ -101,12 +101,14 @@ NO_WORDS_LANGUAGE = "zxx"
 
 #: The credits of works read here, by MusicBrainz relationship type, and
 #: the tag Picard writes each to: the words, an opera's librettist or a
-#: song's lyricist, go in lyricist, and every kind of arrangement, for
+#: song's lyricist, go in lyricist, the words and music together, as many
+#: songs credit them, in writer, and every kind of arrangement, for
 #: instruments, orchestra or voices, in arranger.
 _CREDIT_TAGS = {
     "composer": "composer",
     "librettist": "lyricist",
     "lyricist": "lyricist",
+    "writer": "writer",
     "arranger": "arranger",
     "instrument arranger": "arranger",
     "orchestrator": "arranger",
@@ -251,12 +253,13 @@ class WorkInfo:
     #: Quintet" for "Quintett A-Dur, D. 667 „Forellenquintett“"; None when
     #: they weren't asked for, as in the works of a release.
     aliases: tuple[str, ...] | None = None
-    #: The IDs of the artists credited as its writers, MusicBrainz's credit
-    #: for words and music together, which many songs have instead of
-    #: composers and lyricists. Used to tell a soundtrack's songs from its
-    #: cues (see _uses_others_song), and so that a work credited to writers
+    #: The artists credited as its writers, MusicBrainz's credit for words
+    #: and music together, which many songs have instead of composers and
+    #: lyricists. Used to tell a soundtrack's songs from its cues (see
+    #: _uses_others_song), for the writers of its parts that credit no one
+    #: (see inherited_writers), and so that a work credited to writers
     #: inherits no composers or lyricists.
-    writers: tuple[str, ...] = ()
+    writers: tuple[Artist, ...] = ()
     #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
     #: MusicBrainz lets a work have an attribute more than once, as "High and
     #: Dry" has eight COMPASS IDs, so there can be several.
@@ -277,8 +280,8 @@ class WorkInfo:
         """A work node of the web service, its artists named by ``name_artist``.
 
         An artist credited more than once the same way, as composer, as
-        lyricist or as arranger, is read once, with the dates of all its
-        credits.
+        lyricist, as writer or as arranger, is read once, with the dates of
+        all its credits.
         """
         parents = []
         parts = []
@@ -287,15 +290,12 @@ class WorkInfo:
         credits: dict[str, dict[str, list[Mapping[str, Any]]]] = {
             tag: {} for tag in _CREDIT_TAGS.values()
         }
-        writers = []
         for rel in node.get("relations") or ():
             kind = rel.get("type")
             if rel.get("target-type") == "artist":
                 artist_id = (rel.get("artist") or {}).get("id")
                 if kind in _CREDIT_TAGS and artist_id:
                     credits[_CREDIT_TAGS[kind]].setdefault(artist_id, []).append(rel)
-                elif kind == "writer" and artist_id and artist_id not in writers:
-                    writers.append(artist_id)
                 continue
             if rel.get("target-type") != "work" or kind not in ("parts", "arrangement"):
                 continue
@@ -330,7 +330,7 @@ class WorkInfo:
             disambiguation=node.get("disambiguation") or "",
             arranges=tuple(arranges),
             aliases=_alias_names(node),
-            writers=tuple(writers),
+            writers=_credited(credits["writer"], name_artist),
             keys=tuple(
                 dict.fromkeys(
                     attribute["value"]
@@ -440,9 +440,9 @@ class Node:
     languages: tuple[str, ...] | None = None
     #: See WorkInfo.arrangers; None when the work was not looked up.
     arrangers: tuple[Artist, ...] | None = None
-    #: See WorkInfo.writers, used for the composer and lyricist tags but not
-    #: in the JSON; None when the work was not looked up.
-    writers: tuple[str, ...] | None = None
+    #: See WorkInfo.writers, used for the composer, writer and lyricist tags
+    #: but not in the JSON; None when the work was not looked up.
+    writers: tuple[Artist, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -855,43 +855,65 @@ def to_json(segments: Sequence[Segment]) -> str:
 
 
 def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
-    """Composers of ancestor works, for performed works that have none.
+    """Composers of ancestor works, for performed works that credit no one for their music.
 
     MusicBrainz often links a composer to a work but not to its parts. Each
-    performed work without composers takes those of its nearest ancestor that
-    has some. A work credited to writers, MusicBrainz's credit for words and
-    music together, as many songs are, credits its music already, so it
-    takes none, even when the musical it's in credits a composer, and nor
-    do its parts (see _nearest_credits).
+    performed work that credits no one for its music takes the composers of
+    its nearest ancestor that does (see _credits_music). A work credited to
+    writers, MusicBrainz's credit for words and music together, as many
+    songs are, credits its music already, so it takes none, even when the
+    musical it's in credits a composer. When the nearest ancestor is
+    credited to writers, its parts take its writers instead (see
+    inherited_writers): a verse of a song by its writer takes none of the
+    musical's composers.
     """
-    uncredited = [
-        segment
-        for segment in segments
-        if not segment.performed.composers and not segment.performed.writers
-    ]
-    return _nearest_credits(uncredited, lambda node: node.composers)
+    uncredited = [segment for segment in segments if not _credits_music(segment.performed)]
+    return _nearest_credits(uncredited, _credits_music, lambda node: node.composers)
+
+
+def inherited_writers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
+    """Writers of ancestor works, for performed works that credit no one for their music.
+
+    The works that would take composers (see inherited_composers), when
+    their nearest ancestor that credits its music credits writers: a verse
+    of a song credited to its writer, which credits no one, takes the
+    song's writer. The writers wrote its words too, but they're taken
+    whether the work has words or not, as Picard writes writers for a
+    performance marked INSTRUMENTAL_ATTRIBUTE as well.
+    """
+    uncredited = [segment for segment in segments if not _credits_music(segment.performed)]
+    return _nearest_credits(uncredited, _credits_music, lambda node: node.writers)
+
+
+def _credits_music(node: Node) -> bool:
+    """Whether a work credits its music, to composers or to writers (for words and music)."""
+    return bool(node.composers or node.writers)
+
+
+def _credits_words(node: Node) -> bool:
+    """Whether a work credits its words, to librettists, lyricists or writers."""
+    return bool(node.lyricists or node.writers)
 
 
 def _nearest_credits(
-    segments: Iterable[Segment], credited: Callable[[Node], tuple[Artist, ...] | None]
+    segments: Iterable[Segment],
+    credits: Callable[[Node], bool],
+    artists: Callable[[Node], tuple[Artist, ...] | None],
 ) -> tuple[Artist, ...]:
-    """Artists of each segment's nearest ancestor that ``credited`` gives some for.
+    """The ``artists`` of each segment's nearest ancestor that ``credits`` its music or words.
 
     Each artist once, by ID, in the order of the segments: Schikaneder once
-    for a track of two numbers of "Die Zauberflöte" that credit no one. An
-    ancestor credited to writers, for words and music together, is the
-    nearest one too, but gives no one: a verse of a song by its writer
-    takes neither the composer nor the lyricist of the musical the song is
-    in, as they didn't write it.
+    for a track of two numbers of "Die Zauberflöte" that credit no one. The
+    nearest ancestor can give no one: a verse of a song by its writer
+    takes the song's writer, and neither the composer nor the lyricist of
+    the musical the song is in, as they didn't write it.
     """
     result: dict[str, Artist] = {}
     for segment in segments:
-        for node in reversed(segment.path[:-1]):
-            artists = credited(node)
-            if artists or node.writers:
-                for artist in artists or ():
-                    result.setdefault(artist.id, artist)
-                break
+        nearest = next((node for node in reversed(segment.path[:-1]) if credits(node)), None)
+        if nearest is not None:
+            for artist in artists(nearest) or ():
+                result.setdefault(artist.id, artist)
     return tuple(result.values())
 
 
@@ -907,6 +929,26 @@ def _add_artists(
         *metadata.getall(sort_tag),
         *(artist.sort_name or artist.name for artist in artists),
     ]
+
+
+def _add_artists_by_name(
+    metadata: MetadataLike, name_tag: str, sort_tag: str, artists: Iterable[Artist]
+) -> None:
+    """Add artists as _add_artists does, each once by name, and not when the tag has it already.
+
+    For the tags Picard writes no IDs with, those of lyricists and writers:
+    a track of two numbers, only one crediting Schikaneder, has him once,
+    and tags written again get nothing twice. Other values are left as
+    they are.
+    """
+    present = set(metadata.getall(name_tag))
+    extra = []
+    for artist in artists:
+        if artist.name not in present:
+            present.add(artist.name)
+            extra.append(artist)
+    if extra:
+        _add_artists(metadata, name_tag, sort_tag, extra)
 
 
 def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
@@ -928,6 +970,14 @@ def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> 
     ]
 
 
+def apply_writer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
+    """Add inherited writers (see inherited_writers) to writer and _writersort.
+
+    By name, as Picard writes no IDs for writers (see _add_artists_by_name).
+    """
+    _add_artists_by_name(metadata, "writer", "~writersort", inherited_writers(segments))
+
+
 def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     """Librettists and lyricists of ancestor works, for performed works with words but no credit.
 
@@ -936,54 +986,45 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     mein! O welch Glück!”" credits no one, though the numbers around it
     credit Emanuel Schikaneder. Each performed work that credits no one for
     its words takes the librettists and lyricists of its nearest ancestor
-    that has some, but only when MusicBrainz gives it a language, and one
-    other than NO_WORDS_LANGUAGE: "Die Zauberflöte: Ouvertüre" has no words,
-    and neither does a performance marked INSTRUMENTAL_ATTRIBUTE, for which
-    Picard writes no lyricists either. A work credited to writers credits
-    its words already, and its parts take no one either (see
-    inherited_composers).
+    that does (see _credits_words), but only when MusicBrainz gives it a
+    language, and one other than NO_WORDS_LANGUAGE: "Die Zauberflöte:
+    Ouvertüre" has no words, and neither does a performance marked
+    INSTRUMENTAL_ATTRIBUTE, for which Picard writes no lyricists either. A
+    work credited to writers credits its words already, and when the
+    nearest ancestor is credited to writers, its parts take no one (see
+    inherited_writers).
     """
 
     def uncredited(segment: Segment) -> bool:
         work = segment.performed
         has_words = any(language != NO_WORDS_LANGUAGE for language in work.languages or ())
         instrumental = INSTRUMENTAL_ATTRIBUTE in segment.attributes
-        credited = work.lyricists or work.writers
-        return not credited and has_words and not instrumental
+        return not _credits_words(work) and has_words and not instrumental
 
-    return _nearest_credits(filter(uncredited, segments), lambda node: node.lyricists)
+    return _nearest_credits(
+        filter(uncredited, segments), _credits_words, lambda node: node.lyricists
+    )
 
 
 def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
     """Add inherited lyricists (see inherited_lyricists) to lyricist and _lyricistsort.
 
-    Picard writes no IDs for lyricists, so each is added once by name, and
-    not when it's in the tag already: a track of two numbers, only one
-    crediting Schikaneder, has him once, and tags written again get nothing
-    twice. Other values are left as they are.
+    By name, as Picard writes no IDs for lyricists (see _add_artists_by_name).
     """
-    present = set(metadata.getall("lyricist"))
-    extra = []
-    for artist in inherited_lyricists(segments):
-        if artist.name not in present:
-            present.add(artist.name)
-            extra.append(artist)
-    if not extra:
-        return
-    _add_artists(metadata, "lyricist", "~lyricistsort", extra)
+    _add_artists_by_name(metadata, "lyricist", "~lyricistsort", inherited_lyricists(segments))
 
 
 def apply_tags(
     metadata: MetadataLike, segments: Sequence[Segment], recording_title: str | None = None
 ) -> None:
-    """Write the work, movement and work_hierarchy tags, and inherited composers and lyricists.
+    """Write the work, movement and work_hierarchy tags, and inherited credits.
 
     Tags that do not apply are deleted so stale values are removed from files.
     The work_hierarchy tag only describes the works MusicBrainz links, so a
     work and movement read from titles instead (see title_tags) only go in
     the standard tags, and the work has no ID for the _workid variable.
-    Composers and lyricists are added as apply_composer_tags and
-    apply_lyricist_tags describe.
+    Composers, writers and lyricists are added as apply_composer_tags,
+    apply_writer_tags and apply_lyricist_tags describe.
     """
     segments = with_excerpts(segments, recording_title)
     from_titles = title_tags(segments, recording_title)
@@ -994,6 +1035,7 @@ def apply_tags(
         metadata.delete(JSON_TAG)
         _write_standard_tags(metadata, from_titles)
     apply_composer_tags(metadata, segments)
+    apply_writer_tags(metadata, segments)
     apply_lyricist_tags(metadata, segments)
 
 
@@ -1141,8 +1183,8 @@ def _uses_others_song(parent: WorkInfo | WorkLink, part: WorkInfo) -> bool:
     """
     if not isinstance(parent, WorkInfo) or parent.type != SOUNDTRACK_TYPE:
         return False
-    credited = {artist.id for artist in part.composers} | set(part.writers)
-    theirs = {artist.id for artist in parent.composers} | set(parent.writers)
+    credited = {artist.id for artist in (*part.composers, *part.writers)}
+    theirs = {artist.id for artist in (*parent.composers, *parent.writers)}
     return bool(credited) and credited.isdisjoint(theirs)
 
 
