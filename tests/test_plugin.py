@@ -263,12 +263,12 @@ def test_inherited_composers_are_named_as_picard_names_composers(picard_env):
     }
     hierarchy = json.loads(track(album, 1, 2).metadata["work_hierarchy"])
     names = {
-        composer["name"]
+        (composer["name"], composer["sort_name"])
         for segment in hierarchy["segments"]
         for node in segment["path"]
         for composer in node["composers"]
     }
-    assert names == {"Wolfgang Amadeus Mozart"}
+    assert names == {("Wolfgang Amadeus Mozart", "Mozart, Wolfgang Amadeus")}
 
 
 def test_later_processors_see_the_complete_tags(picard_env):

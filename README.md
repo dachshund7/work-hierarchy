@@ -220,7 +220,11 @@ A JSON object. Track 4 above:
           "part_attributes": [],
           "collections": [],
           "composers": [
-            { "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c", "name": "Johann Sebastian Bach" }
+            {
+              "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+              "name": "Johann Sebastian Bach",
+              "sort_name": "Bach, Johann Sebastian"
+            }
           ],
           "disambiguation": "",
           "arrangement_of": null,
@@ -241,7 +245,11 @@ A JSON object. Track 4 above:
           "part_attributes": [],
           "collections": [],
           "composers": [
-            { "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c", "name": "Johann Sebastian Bach" }
+            {
+              "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+              "name": "Johann Sebastian Bach",
+              "sort_name": "Bach, Johann Sebastian"
+            }
           ],
           "disambiguation": "",
           "arrangement_of": null,
@@ -267,7 +275,11 @@ A JSON object. Track 4 above:
           "part_attributes": [],
           "collections": [],
           "composers": [
-            { "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c", "name": "Johann Sebastian Bach" }
+            {
+              "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+              "name": "Johann Sebastian Bach",
+              "sort_name": "Bach, Johann Sebastian"
+            }
           ],
           "disambiguation": "",
           "arrangement_of": null,
@@ -319,8 +331,9 @@ A JSON object. Track 4 above:
   - `collections`: collections this work is part of, each with `id`, `title`
     and `position`.
   - `composers`: the work's composers as linked on MusicBrainz, each with
-    `id` (MusicBrainz artist ID) and `name`; `null` if the work's own data
-    couldn't be looked up. Picard's own `composer` and
+    `id` (MusicBrainz artist ID), `name` and `sort_name`, the name to sort
+    by, as `composersort` has it ("Bach, Johann Sebastian"); `null` if the
+    work's own data couldn't be looked up. Picard's own `composer` and
     `musicbrainz_composerid` tags cover only the performed works, while
     these are given for every level of the hierarchy, named as the composer
     tags are (see above), though never as credited. A part's `composers` are

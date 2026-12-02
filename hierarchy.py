@@ -366,7 +366,11 @@ class Node:
             ],
             "composers": None
             if self.composers is None
-            else [{"id": artist.id, "name": artist.name} for artist in self.composers],
+            else [
+                # Named as the composer tags are, the sort name as in composersort
+                {"id": artist.id, "name": artist.name, "sort_name": artist.sort_name or artist.name}
+                for artist in self.composers
+            ],
             "disambiguation": self.disambiguation,
             "arrangement_of": None
             if self.arrangement_of is None

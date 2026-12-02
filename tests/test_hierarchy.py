@@ -365,7 +365,10 @@ def test_works_performed_whole_are_looked_up_for_their_aliases():
     assert resolution.whole == frozenset()
     [node] = json.loads(to_json(resolution.segments))["segments"][0]["path"]
     assert node["aliases"] == ["The Erl-King", "Le Roi des aulnes"]
-    assert node["composers"] == [{"id": "schubert", "name": "Franz Schubert"}]
+    # With no sort name, the name, as composersort has it
+    assert node["composers"] == [
+        {"id": "schubert", "name": "Franz Schubert", "sort_name": "Franz Schubert"}
+    ]
 
 
 def test_movements_are_not_looked_up_for_aliases():
@@ -965,7 +968,11 @@ def test_json_format():
         "part_attributes": [],
         "collections": [],
         "composers": [
-            {"id": "b972f589-fb0e-474e-b64a-803b0364fa75", "name": "Wolfgang Amadeus Mozart"}
+            {
+                "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+                "name": "Wolfgang Amadeus Mozart",
+                "sort_name": "Mozart, Wolfgang Amadeus",
+            }
         ],
         "disambiguation": "",
         "arrangement_of": None,
@@ -1107,7 +1114,13 @@ def test_json_includes_collections():
 
 def test_json_includes_composers():
     segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
-    bach = [{"id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c", "name": "Johann Sebastian Bach"}]
+    bach = [
+        {
+            "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
+            "name": "Johann Sebastian Bach",
+            "sort_name": "Bach, Johann Sebastian",
+        }
+    ]
     for segment in json.loads(to_json(segments))["segments"]:
         # The performed movements come from the release, the suite from its lookup
         assert [node["composers"] for node in segment["path"]] == [bach, bach]
@@ -1120,7 +1133,11 @@ def test_composers_are_unknown_for_works_not_looked_up():
     act, number = json.loads(to_json(segments))["segments"][0]["path"]
     assert act["composers"] is None
     assert number["composers"] == [
-        {"id": "b972f589-fb0e-474e-b64a-803b0364fa75", "name": "Wolfgang Amadeus Mozart"}
+        {
+            "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
+            "name": "Wolfgang Amadeus Mozart",
+            "sort_name": "Mozart, Wolfgang Amadeus",
+        }
     ]
 
 
