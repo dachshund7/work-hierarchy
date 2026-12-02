@@ -2,6 +2,7 @@ import time
 import traceback
 import uuid
 import weakref
+from collections.abc import Mapping
 from functools import partial
 
 from picard.album_requests import TaskType
@@ -67,7 +68,13 @@ class WorkStore:
         self._api = None
 
     def works(self):
-        """The cached works, as a mapping from ID to WorkInfo."""
+        """The cached works, as a mapping from ID to WorkInfo.
+
+        Each is read from its response only when it's looked up: the cache
+        holds every work looked up in the last ten minutes, as many as a
+        box set of songs has, and an album needs only its own, a few times
+        over as its lookups climb.
+        """
         now = self._clock()
         expired = [
             work_id
@@ -76,10 +83,8 @@ class WorkStore:
         ]
         for work_id in expired:
             del self._works[work_id]
-        return {
-            work_id: WorkInfo.from_json(response, self._name_artist)
-            for work_id, (_, response) in self._works.items()
-        }
+        responses = {work_id: response for work_id, (_, response) in self._works.items()}
+        return _CachedWorks(responses, self._name_artist)
 
     def watch(self, api):
         """Start looking up works, and noticing lookups the web service drops."""
@@ -175,6 +180,23 @@ class WorkStore:
                 callback(work_id, work, stopped)
             except Exception:
                 api.logger.error("%s", traceback.format_exc())
+
+
+class _CachedWorks(Mapping):
+    """Responses of the web service, read as WorkInfo when looked up."""
+
+    def __init__(self, responses, name_artist):
+        self._responses = responses
+        self._name_artist = name_artist
+
+    def __getitem__(self, work_id):
+        return WorkInfo.from_json(self._responses[work_id], self._name_artist)
+
+    def __iter__(self):
+        return iter(self._responses)
+
+    def __len__(self):
+        return len(self._responses)
 
 
 _store = WorkStore(name_artist=picard_names)

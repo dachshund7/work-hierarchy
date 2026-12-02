@@ -493,6 +493,30 @@ def test_cached_works_are_not_looked_up_again(picard_env):
     assert track(album, 1, 4).metadata["movement"] == "Passepied I / Passepied II"
 
 
+def test_albums_read_only_their_own_works_from_the_cache(picard_env, monkeypatch):
+    # The cache holds the works of every album loaded lately, which the
+    # next album's lookups needn't read, however often they climb.
+    web, module = picard_env.web, picard_env.module
+    start_album_load(load_fixture("zauberfloete"))
+    web.serve()
+    zauberfloete_works = set(web.requested)
+
+    read = []
+    from_json = module.WorkInfo.from_json
+
+    def reading(node, name_artist=module.main_names):
+        read.append(node["id"])
+        return from_json(node, name_artist)
+
+    monkeypatch.setattr(module.WorkInfo, "from_json", reading)
+    album = start_album_load(load_fixture("bach_keyboard_suites"))
+    web.serve()
+
+    assert album.loaded
+    assert BWV_831 in read
+    assert zauberfloete_works.isdisjoint(read)
+
+
 def test_without_track_relationships_tags_are_left_alone(picard_env):
     web, settings = picard_env.web, picard_env.settings
     settings["track_ars"] = False
