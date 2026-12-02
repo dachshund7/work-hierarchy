@@ -250,7 +250,7 @@ A JSON object. Track 4 above:
           "number": 5,
           "numeral": "V",
           "part_total": 0,
-          "part_attributes": [],
+          "part_attributes": ["movement"],
           "collections": [],
           "composers": [
             {
@@ -281,7 +281,7 @@ A JSON object. Track 4 above:
           "number": 6,
           "numeral": "VI",
           "part_total": 0,
-          "part_attributes": [],
+          "part_attributes": ["movement"],
           "collections": [],
           "composers": [
             {

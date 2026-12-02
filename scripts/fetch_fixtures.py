@@ -35,13 +35,17 @@ RELEASES = {
     # Bach Nostalghia (2021): two of Busoni's 10 Choral Preludes, BV B 27,
     # each an arrangement of a whole chorale.
     "bach_nostalghia": "fcf1a95f-fe1a-4c6b-a228-a2d4d7f1c075",
+    # A Liszt Recital: the Piano Sonata in B minor, S. 178, which has no parts
+    # on MusicBrainz, in tracks that each perform part of it.
+    "liszt_recital": "361e0fc4-8e7d-4976-869f-2df09dd105ca",
 }
 
 # Works fetched on their own, as a release would give them: "50/50" (2011),
 # a soundtrack that lists the songs the film uses, and three of those songs,
 # credited to composers, to writers and to no one. Then the two chorales of
 # Bach Nostalghia, which are looked up once they're works, and the works they
-# arrange, one of them in a collection.
+# arrange, one of them in a collection. Then Liszt's sonata, looked up as the
+# work of the tracks of A Liszt Recital.
 WORKS = [
     "0833c785-e98e-4df4-896a-4c3a5532042c",  # 50/50
     "192334a0-9459-47b0-8108-04ebfa8379e3",  # Yellow Ledbetter
@@ -51,6 +55,7 @@ WORKS = [
     "4d11e286-273a-3a80-b8a6-386272c3bbbc",  # Wachet auf, ruft uns die Stimme, BV B 27/2
     "937fff7e-a992-3606-8fd6-5a402f581d9e",  # Nun komm, der Heiden Heiland, BWV 659.2
     "d729ebbf-c2d5-3193-a698-96ef50541fa6",  # Schübler-Choräle: Wachet auf, BWV 645
+    "df6d181d-989e-3aa7-a1e5-63cfd6b9f048",  # Sonata for Piano in B minor, S. 178
 ]
 
 # The inc parameters Picard 3.0 uses for a release lookup with track
@@ -83,6 +88,12 @@ def get(path: str, inc: list[str]) -> dict:
             if error.code != 503 or attempt == 4:
                 raise
             time.sleep(2 * (attempt + 1))
+        except OSError:
+            # MusicBrainz sometimes drops a connection when it's busy: a
+            # URLError or a ConnectionError, both of them an OSError
+            if attempt == 4:
+                raise
+            time.sleep(2 * (attempt + 1))
     raise AssertionError("unreachable")
 
 
@@ -93,8 +104,16 @@ OPTIONAL_KEYS = {
 }  # fmt: skip
 
 
+#: The credits of works the plugin reads: for the music, the words and the
+#: arrangement.
+CREDITS = {
+    "composer", "writer", "librettist", "lyricist",
+    "arranger", "instrument arranger", "orchestrator", "vocal arranger",
+}  # fmt: skip
+
+
 def trim(node):
-    """Drop optional keys and every relationship but to works, composers and writers."""
+    """Drop optional keys and every relationship but to works and the credits of works."""
     if isinstance(node, list):
         return [trim(item) for item in node]
     if not isinstance(node, dict):
@@ -104,7 +123,7 @@ def trim(node):
         trimmed["relations"] = [
             rel
             for rel in trimmed["relations"]
-            if rel.get("target-type") == "work" or rel.get("type") in ("composer", "writer")
+            if rel.get("target-type") == "work" or rel.get("type") in CREDITS
         ]
     return trimmed
 
