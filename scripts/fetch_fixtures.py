@@ -84,14 +84,12 @@ def get(path: str, inc: list[str]) -> dict:
         try:
             with urllib.request.urlopen(request) as response:
                 return json.load(response)
-        except urllib.error.HTTPError as error:
-            if error.code != 503 or attempt == 4:
-                raise
-            time.sleep(2 * (attempt + 1))
-        except OSError:
-            # MusicBrainz sometimes drops a connection when it's busy: a
-            # URLError or a ConnectionError, both of them an OSError
-            if attempt == 4:
+        except OSError as error:
+            # When MusicBrainz is busy it answers 503, or drops the
+            # connection: a URLError or a ConnectionError. Both, like an
+            # HTTPError, are an OSError.
+            refused = isinstance(error, urllib.error.HTTPError) and error.code != 503
+            if refused or attempt == 4:
                 raise
             time.sleep(2 * (attempt + 1))
     raise AssertionError("unreachable")
@@ -105,11 +103,8 @@ OPTIONAL_KEYS = {
 
 
 #: The credits of works the plugin reads: for the music, the words and the
-#: arrangement.
-CREDITS = {
-    "composer", "writer", "librettist", "lyricist",
-    "arranger", "instrument arranger", "orchestrator", "vocal arranger",
-}  # fmt: skip
+#: arrangement, and "writer", for both music and words.
+CREDITS = {*hierarchy._CREDIT_TAGS, "writer"}
 
 
 def trim(node):

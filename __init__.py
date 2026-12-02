@@ -2,7 +2,6 @@ import time
 import traceback
 import uuid
 import weakref
-from collections.abc import Mapping
 from functools import partial
 
 from picard.album_requests import TaskType
@@ -68,13 +67,13 @@ class WorkStore:
         self._pending = {}  # work ID -> callbacks waiting for it
         self._api = None
 
-    def works(self):
-        """The cached works, as a mapping from ID to WorkInfo.
+    def works(self, work_ids):
+        """The cached works among some IDs, as a mapping from ID to WorkInfo.
 
-        Each is read from its response only when it's looked up: the cache
-        holds every work looked up in the last ten minutes, as many as a
-        box set of songs has, and an album needs only its own, a few times
-        over as its lookups climb.
+        Only those are read from their responses: the cache holds every work
+        looked up in the last ten minutes, as many as a box set of songs has,
+        and an album needs only its own, a few at a time as its lookups
+        climb.
         """
         now = self._clock()
         expired = [
@@ -84,8 +83,11 @@ class WorkStore:
         ]
         for work_id in expired:
             del self._works[work_id]
-        responses = {work_id: response for work_id, (_, response) in self._works.items()}
-        return _CachedWorks(responses, self._name_artist)
+        return {
+            work_id: WorkInfo.from_json(self._works[work_id][1], self._name_artist)
+            for work_id in work_ids
+            if work_id in self._works
+        }
 
     def watch(self, api):
         """Start looking up works, and noticing lookups the web service drops."""
@@ -183,23 +185,6 @@ class WorkStore:
                 api.logger.error("%s", traceback.format_exc())
 
 
-class _CachedWorks(Mapping):
-    """Responses of the web service, read as WorkInfo when looked up."""
-
-    def __init__(self, responses, name_artist):
-        self._responses = responses
-        self._name_artist = name_artist
-
-    def __getitem__(self, work_id):
-        return WorkInfo.from_json(self._responses[work_id], self._name_artist)
-
-    def __iter__(self):
-        return iter(self._responses)
-
-    def __len__(self):
-        return len(self._responses)
-
-
 _store = WorkStore(name_artist=picard_names)
 
 
@@ -250,7 +235,6 @@ class AncestorLookup:
         parts are works, and then the works performed whole, which aren't
         ancestors, for their aliases.
         """
-        cached = self.store.works()
         while True:
             resolutions = [
                 resolve(performed, self.works, self.failed) for performed in self.recordings
@@ -258,9 +242,9 @@ class AncestorLookup:
             unknown = frozenset().union(*(r.unknown | r.arranged | r.whole for r in resolutions))
             if not unknown:
                 return True
-            found = unknown & cached.keys()
+            found = self.store.works(unknown)
             if found:
-                self.works.update((work_id, cached[work_id]) for work_id in found)
+                self.works.update(found)
                 continue
             for work_id in sorted(unknown):
                 if self.store.request(work_id, self._received):

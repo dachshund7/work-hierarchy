@@ -283,31 +283,17 @@ class WorkInfo:
         parents = []
         parts = []
         arranges = []
-        # By tag and then artist ID, the artist and its credits' dates and
-        # instruments
-        credits: dict[str, dict[str, tuple[Artist, list[tuple[str, str]], list[str]]]] = {
+        # By tag and then artist ID, the relationships crediting the artist
+        credits: dict[str, dict[str, list[Mapping[str, Any]]]] = {
             tag: {} for tag in _CREDIT_TAGS.values()
         }
         writers = []
         for rel in node.get("relations") or ():
             kind = rel.get("type")
             if rel.get("target-type") == "artist":
-                artist = rel.get("artist") or {}
-                artist_id = artist.get("id")
+                artist_id = (rel.get("artist") or {}).get("id")
                 if kind in _CREDIT_TAGS and artist_id:
-                    credited = credits[_CREDIT_TAGS[kind]]
-                    if artist_id not in credited:
-                        credited[artist_id] = (Artist(artist_id, *name_artist(artist)), [], [])
-                    _, spans, instruments = credited[artist_id]
-                    span = _span(rel)
-                    if span is not None:
-                        spans.append(span)
-                    if kind == "instrument arranger":
-                        instruments.extend(
-                            attribute
-                            for attribute in rel.get("attributes") or ()
-                            if attribute not in _CREDIT_ROLE_ATTRIBUTES
-                        )
+                    credits[_CREDIT_TAGS[kind]].setdefault(artist_id, []).append(rel)
                 elif kind == "writer" and artist_id and artist_id not in writers:
                     writers.append(artist_id)
                 continue
@@ -340,7 +326,7 @@ class WorkInfo:
             type=node.get("type"),
             parents=tuple(parents),
             parts=tuple(parts),
-            composers=_credited(credits["composer"]),
+            composers=_credited(credits["composer"], name_artist),
             disambiguation=node.get("disambiguation") or "",
             arranges=tuple(arranges),
             aliases=_alias_names(node),
@@ -352,8 +338,8 @@ class WorkInfo:
                     if attribute.get("type") == KEY_ATTRIBUTE and attribute.get("value")
                 )
             ),
-            lyricists=_credited(credits["lyricist"]),
-            arrangers=_credited(credits["arranger"]),
+            lyricists=_credited(credits["lyricist"], name_artist),
+            arrangers=_credited(credits["arranger"], name_artist),
             # As Picard reads them, from "languages" if it's there
             languages=tuple(node.get("languages") or filter(None, [node.get("language")])),
         )
@@ -520,6 +506,11 @@ class Segment:
     def performed(self) -> Node:
         return self.path[-1]
 
+    @property
+    def performed_is_work(self) -> bool:
+        """Whether the performed work is the work, rather than a part of it."""
+        return self.work_index == len(self.path) - 1
+
     def to_json(self) -> dict[str, Any]:
         return {
             "path": [node.to_json() for node in self.path],
@@ -550,9 +541,9 @@ class Resolution:
 @dataclass(frozen=True)
 class StandardTags:
     work: tuple[str, ...]
-    movement: str | None
-    movementnumber: int | None
-    movementtotal: int | None
+    movement: str | None = None
+    movementnumber: int | None = None
+    movementtotal: int | None = None
     #: The IDs of the works in ``work``; none for a work read from titles,
     #: which isn't one on MusicBrainz (see title_tags).
     work_ids: tuple[str, ...] = ()
@@ -660,12 +651,29 @@ def _last_day(date: str) -> str:
 
 
 def _credited(
-    credited: Mapping[str, tuple[Artist, Sequence[tuple[str, str]], Sequence[str]]],
+    credits: Mapping[str, Sequence[Mapping[str, Any]]], name_artist: ArtistNamer
 ) -> tuple[Artist, ...]:
-    """Artists credited with a work, each with the dates and instruments of its credits."""
+    """Artists credited with a work, from the relationships crediting each.
+
+    Each has the dates of all its credits, and the instruments of its
+    "instrument arranger" credits.
+    """
     return tuple(
-        replace(artist, date=_date_span(spans), instruments=tuple(dict.fromkeys(instruments)))
-        for artist, spans, instruments in credited.values()
+        Artist(
+            artist_id,
+            *name_artist(rels[0]["artist"]),
+            date=_date_span([span for rel in rels if (span := _span(rel)) is not None]),
+            instruments=tuple(
+                dict.fromkeys(
+                    attribute
+                    for rel in rels
+                    if rel.get("type") == "instrument arranger"
+                    for attribute in rel.get("attributes") or ()
+                    if attribute not in _CREDIT_ROLE_ATTRIBUTES
+                )
+            ),
+        )
+        for artist_id, rels in credits.items()
     )
 
 
@@ -736,7 +744,7 @@ def resolve(
     if not unknown and not arranged:
         for segment in ordered:
             work = segment.performed
-            if segment.work_index == len(segment.path) - 1 and work.id not in works:
+            if segment.performed_is_work and work.id not in works:
                 whole.add(work.id)
     return Resolution(
         tuple(ordered), frozenset(unknown), frozenset(whole - skip), frozenset(arranged)
@@ -766,7 +774,7 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
     for segment in segments:
         work = segment.path[segment.work_index]
         works.setdefault(work.id, work.title)
-        if segment.work_index < len(segment.path) - 1 or segment.excerpt:
+        if not segment.performed_is_work or segment.excerpt:
             # No levels for a section of the work
             levels = segment.path[segment.work_index + 1 : -1]
             name = segment.excerpt or segment.performed.name
@@ -775,8 +783,8 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
                 first_movement = segment
 
     if first_movement is None:
-        return StandardTags(tuple(works.values()), None, None, None, tuple(works))
-    section = first_movement.work_index == len(first_movement.path) - 1
+        return StandardTags(tuple(works.values()), work_ids=tuple(works))
+    section = first_movement.performed_is_work
     return StandardTags(
         work=tuple(works.values()),
         movement=" / ".join(_movement_text(group) for group in movements.values()),
@@ -844,16 +852,41 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     performed work without composers takes those of its nearest ancestor that
     has some.
     """
+    uncredited = [segment for segment in segments if not segment.performed.composers]
+    return _nearest_credits(uncredited, lambda node: node.composers)
+
+
+def _nearest_credits(
+    segments: Iterable[Segment], credited: Callable[[Node], tuple[Artist, ...] | None]
+) -> tuple[Artist, ...]:
+    """Artists of each segment's nearest ancestor that ``credited`` gives some for.
+
+    Each artist once, by ID, in the order of the segments: Schikaneder once
+    for a track of two numbers of "Die Zauberflöte" that credit no one.
+    """
     result: dict[str, Artist] = {}
     for segment in segments:
-        if segment.performed.composers:
-            continue
         for node in reversed(segment.path[:-1]):
-            if node.composers:
-                for artist in node.composers:
+            artists = credited(node)
+            if artists:
+                for artist in artists:
                     result.setdefault(artist.id, artist)
                 break
     return tuple(result.values())
+
+
+def _add_artists(
+    metadata: MetadataLike, name_tag: str, sort_tag: str, artists: Sequence[Artist]
+) -> None:
+    """Add artists after the values of a tag of names and a tag of sort names.
+
+    An artist without a sort name is sorted by its name, as in composersort.
+    """
+    metadata[name_tag] = [*metadata.getall(name_tag), *(artist.name for artist in artists)]
+    metadata[sort_tag] = [
+        *metadata.getall(sort_tag),
+        *(artist.sort_name or artist.name for artist in artists),
+    ]
 
 
 def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
@@ -868,11 +901,7 @@ def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> 
     extra = [artist for artist in inherited_composers(segments) if artist.id not in present]
     if not extra:
         return
-    metadata["composer"] = [*metadata.getall("composer"), *(artist.name for artist in extra)]
-    metadata["composersort"] = [
-        *metadata.getall("composersort"),
-        *(artist.sort_name or artist.name for artist in extra),
-    ]
+    _add_artists(metadata, "composer", "composersort", extra)
     metadata["musicbrainz_composerid"] = [
         *metadata.getall("musicbrainz_composerid"),
         *(artist.id for artist in extra),
@@ -894,19 +923,15 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     MusicBrainz's credit for words and music together, as many songs are,
     credits its words already.
     """
-    result: dict[str, Artist] = {}
-    for segment in segments:
+
+    def uncredited(segment: Segment) -> bool:
         work = segment.performed
         has_words = any(language != NO_WORDS_LANGUAGE for language in work.languages or ())
+        instrumental = INSTRUMENTAL_ATTRIBUTE in segment.attributes
         credited = work.lyricists or work.writers
-        if credited or not has_words or INSTRUMENTAL_ATTRIBUTE in segment.attributes:
-            continue
-        for node in reversed(segment.path[:-1]):
-            if node.lyricists:
-                for artist in node.lyricists:
-                    result.setdefault(artist.id, artist)
-                break
-    return tuple(result.values())
+        return not credited and has_words and not instrumental
+
+    return _nearest_credits(filter(uncredited, segments), lambda node: node.lyricists)
 
 
 def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
@@ -921,11 +946,7 @@ def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> 
     extra = [artist for artist in inherited_lyricists(segments) if artist.name not in present]
     if not extra:
         return
-    metadata["lyricist"] = [*metadata.getall("lyricist"), *(artist.name for artist in extra)]
-    metadata["~lyricistsort"] = [
-        *metadata.getall("~lyricistsort"),
-        *(artist.sort_name or artist.name for artist in extra),
-    ]
+    _add_artists(metadata, "lyricist", "~lyricistsort", extra)
 
 
 def apply_tags(
@@ -947,16 +968,21 @@ def apply_tags(
         metadata[JSON_TAG] = to_json(segments)
     else:
         metadata.delete(JSON_TAG)
-        if from_titles is None:
-            for name in (*MOVEMENT_TAGS, WORK_ID_VARIABLE):
-                metadata.delete(name)
-        else:
-            _write_standard_tags(metadata, from_titles)
+        _write_standard_tags(metadata, from_titles)
     apply_composer_tags(metadata, segments)
     apply_lyricist_tags(metadata, segments)
 
 
-def _write_standard_tags(metadata: MetadataLike, tags: StandardTags) -> None:
+def _write_standard_tags(metadata: MetadataLike, tags: StandardTags | None) -> None:
+    """Write the work and movement tags and the _workid variable.
+
+    None, for a recording with no works and no title to read them from,
+    deletes the movement tags and the variable, and leaves work as it is.
+    """
+    if tags is None:
+        for name in (*MOVEMENT_TAGS, WORK_ID_VARIABLE):
+            metadata.delete(name)
+        return
     metadata["work"] = list(tags.work)
     if tags.work_ids:
         metadata[WORK_ID_VARIABLE] = list(tags.work_ids)
@@ -1144,7 +1170,7 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     segment = segments[0]
     if not recording_title or PARTIAL_ATTRIBUTE not in segment.attributes:
         return [segment]
-    if segment.work_index == len(segment.path) - 1:
+    if segment.performed_is_work:
         excerpt = _section(recording_title, segment.performed)
     else:
         excerpt = _excerpt(recording_title, segment.path[-2], segment.performed)

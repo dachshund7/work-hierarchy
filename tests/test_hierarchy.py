@@ -469,7 +469,7 @@ def test_songs_a_soundtrack_uses_are_works_of_their_own():
         performed(ALL_WORKS[YELLOW_LEDBETTER]), {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]}
     ).segments
     assert standard_tags(segments) == StandardTags(
-        ("Yellow Ledbetter",), None, None, None, work_ids=(YELLOW_LEDBETTER,)
+        ("Yellow Ledbetter",), work_ids=(YELLOW_LEDBETTER,)
     )
 
 
@@ -662,9 +662,7 @@ def test_a_part_with_its_own_catalogue_number_is_the_work():
 
 
 def test_a_whole_part_with_its_own_catalogue_number_is_not_a_movement():
-    assert wtc_tags(BWV_846) == StandardTags(
-        (BWV_846.title,), None, None, None, work_ids=(BWV_846.id,)
-    )
+    assert wtc_tags(BWV_846) == StandardTags((BWV_846.title,), work_ids=(BWV_846.id,))
     # Unless it has no parts, like a movement with a number of its own
     without_parts = dataclasses.replace(BWV_846, parts=())
     tags = wtc_tags(without_parts)
@@ -792,11 +790,7 @@ def test_a_part_that_arranges_a_whole_work_is_the_work():
     assert (resolution.arranged, resolution.whole) == (frozenset(), {BV_B_27_3})
     assert [s.work_index for s in resolution.segments] == [1]
     assert standard_tags(resolution.segments) == StandardTags(
-        ("Nun komm' der Heiden Heiland, BWV 659, BV B 27/3",),
-        None,
-        None,
-        None,
-        work_ids=(BV_B_27_3,),
+        ("Nun komm' der Heiden Heiland, BWV 659, BV B 27/3",), work_ids=(BV_B_27_3,)
     )
     part = json.loads(to_json(resolution.segments))["segments"][0]["path"][1]
     assert part["arrangement_of"]["id"] == BWV_659_2
@@ -1753,29 +1747,25 @@ def test_no_lyricists_are_inherited_from_works_not_looked_up():
 
 
 def test_lyricists_are_read_from_librettist_and_lyricist_credits():
-    def credit(kind, artist_id, name):
-        artist = {"id": artist_id, "name": name, "sort-name": name}
-        return {"target-type": "artist", "type": kind, "artist": artist}
-
     node = {
         "id": "w",
         "title": "Song",
         "languages": ["deu"],
         "relations": [
-            credit("librettist", "a", "Librettist"),
-            credit("lyricist", "b", "Lyricist"),
-            credit("lyricist", "b", "Lyricist"),
+            credit("librettist", "librettist"),
+            credit("lyricist", "lyricist"),
+            credit("lyricist", "lyricist"),
             # Words and music, which Picard writes to writer, and the music
-            credit("writer", "c", "Writer"),
-            credit("composer", "d", "Composer"),
+            credit("writer", "writer"),
+            credit("composer", "composer"),
         ],
     }
 
     info = WorkInfo.from_json(node, lambda artist: (artist["name"].upper(), artist["name"]))
 
     assert [(artist.id, artist.name) for artist in info.lyricists] == [
-        ("a", "LIBRETTIST"),
-        ("b", "LYRICIST"),
+        ("librettist", "LIBRETTIST"),
+        ("lyricist", "LYRICIST"),
     ]
     assert info.languages == ("deu",)
 
