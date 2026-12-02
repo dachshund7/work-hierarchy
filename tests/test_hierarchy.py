@@ -1878,6 +1878,17 @@ def test_recording_title_is_read_without_works():
     )
 
 
+def test_recording_title_is_read_without_the_dash_of_a_movement_running_on():
+    # The scherzo runs on into the finale without a break
+    tags = title_tags((), "Symphony no. 5 in C minor, op. 67: III. Allegro –")
+    assert tags is not None
+    assert (tags.work, tags.movement, tags.movementnumber) == (
+        ("Symphony no. 5 in C minor, op. 67",),
+        "Allegro",
+        3,
+    )
+
+
 def test_unlinked_movements_of_the_same_work_are_joined():
     segments = resolve(
         performed(work("a", "Suite: V. Passepied I"), work("b", "Suite: VI. Passepied II")), {}

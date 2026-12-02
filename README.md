@@ -178,8 +178,10 @@ The rules:
   performed works have no parent and aren't in a collection, or there are
   none, their titles, or the recording's, are read as "<Work>: <Roman
   numeral>. <Movement>", as the Work & Movement plugin does, for `work`,
-  `movement` and `movementnumber`. `work_hierarchy` still only describes
-  the works MusicBrainz links.
+  `movement` and `movementnumber`. A dash at the end, which marks a
+  movement that runs on into the next track, is left out: "Symphony no. 5
+  in C minor, op. 67: III. Allegro –" gets the `movement` "Allegro".
+  `work_hierarchy` still only describes the works MusicBrainz links.
 - Otherwise, if the recording has no work relationships, the movement tags
   and `work_hierarchy` are deleted so stale values don't linger in files.
 - When a performed work has no composer on MusicBrainz, but a work above it

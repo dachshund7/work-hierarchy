@@ -802,8 +802,10 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
     many recordings aren't linked to works at all. If the performed works
     have no parent and aren't in a collection, or if there are none, their
     titles, or the recording's, are read as "<Work>: <Roman numeral>.
-    <Movement>", the way the Work & Movement plugin does. Returns None if the
-    titles don't all name movements of the same work.
+    <Movement>", the way the Work & Movement plugin does, without the dash
+    of a movement running on into the next track: "Symphony no. 5 in C
+    minor, op. 67: III. Allegro –" gives the movement "Allegro". Returns
+    None if the titles don't all name movements of the same work.
     """
     if segments:
         if any(len(segment.path) > 1 or segment.performed.collections for segment in segments):
@@ -818,7 +820,7 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
     works = set()
     number = None
     for title in titles:
-        match = _TITLE_MOVEMENT_RE.match(title)
+        match = _TITLE_MOVEMENT_RE.match(_without_continuation(title.strip()))
         value = _numeral_value(match.group("num")) if match else None
         if match is None or value is None:
             return None
