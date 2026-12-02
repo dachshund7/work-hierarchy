@@ -255,7 +255,7 @@ class WorkInfo:
     #: for words and music together, which many songs have instead of
     #: composers and lyricists. Used to tell a soundtrack's songs from its
     #: cues (see _uses_others_song), and so that a work credited to writers
-    #: inherits no lyricists.
+    #: inherits no composers or lyricists.
     writers: tuple[str, ...] = ()
     #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
     #: MusicBrainz lets a work have an attribute more than once, as "High and
@@ -440,8 +440,8 @@ class Node:
     languages: tuple[str, ...] | None = None
     #: See WorkInfo.arrangers; None when the work was not looked up.
     arrangers: tuple[Artist, ...] | None = None
-    #: See WorkInfo.writers, used for the lyricist tags but not in the
-    #: JSON; None when the work was not looked up.
+    #: See WorkInfo.writers, used for the composer and lyricist tags but not
+    #: in the JSON; None when the work was not looked up.
     writers: tuple[str, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
@@ -852,9 +852,15 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
 
     MusicBrainz often links a composer to a work but not to its parts. Each
     performed work without composers takes those of its nearest ancestor that
-    has some.
+    has some. A work credited to writers, MusicBrainz's credit for words and
+    music together, as many songs are, credits its music already, so it
+    takes none, even when the musical it's in credits a composer.
     """
-    uncredited = [segment for segment in segments if not segment.performed.composers]
+    uncredited = [
+        segment
+        for segment in segments
+        if not segment.performed.composers and not segment.performed.writers
+    ]
     return _nearest_credits(uncredited, lambda node: node.composers)
 
 
@@ -921,9 +927,8 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     that has some, but only when MusicBrainz gives it a language, and one
     other than NO_WORDS_LANGUAGE: "Die Zauberflöte: Ouvertüre" has no words,
     and neither does a performance marked INSTRUMENTAL_ATTRIBUTE, for which
-    Picard writes no lyricists either. A work credited to writers,
-    MusicBrainz's credit for words and music together, as many songs are,
-    credits its words already.
+    Picard writes no lyricists either. A work credited to writers credits
+    its words already (see inherited_composers).
     """
 
     def uncredited(segment: Segment) -> bool:

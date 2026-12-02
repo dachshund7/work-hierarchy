@@ -189,7 +189,10 @@ The rules:
   `composersort` and `musicbrainz_composerid`. They're added after any
   composers Picard set for the track's other works, named the way Picard
   names the composers it sets itself (see [Composer names in other
-  scripts](#composer-names-in-other-scripts)).
+  scripts](#composer-names-in-other-scripts)). A work credited to a writer,
+  MusicBrainz's credit for words and music together, as many songs are,
+  takes none: a song of a musical, by its writer, doesn't take the
+  musical's composer, as Picard writes the writer to `writer`.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
   librettists and lyricists are added to `lyricist` and `_lyricistsort`, after

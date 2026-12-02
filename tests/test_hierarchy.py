@@ -1592,6 +1592,13 @@ def test_nearest_ancestor_with_composers_wins():
     assert inherited_composers(segments) == (SCHIKANEDER,)
 
 
+def test_works_credited_to_writers_inherit_no_composers():
+    # A song of a musical, credited to its writer
+    song = work("n", "Musical: Song", parents=[link("t", "Musical", 1)], writers=["x"])
+    works = {"t": work("t", "Musical", composers=[MOZART])}
+    assert inherited_composers(resolve(performed(song), works).segments) == ()
+
+
 def test_no_composers_are_inherited_from_works_not_looked_up():
     number = without_composers(recording("zauberfloete", 1, 2))
     segments = resolve(performances(number), {}).segments
