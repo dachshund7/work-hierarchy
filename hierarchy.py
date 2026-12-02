@@ -615,25 +615,32 @@ def _date_span(spans: Iterable[tuple[str, str]]) -> str | None:
     same sessions given less precisely (see recording_date), and so is such
     an end, but only when the more exact date is in the partial date's own
     range: a relationship from "1990" to "1990-02" ended before one on
-    "1990-05-03", so the two give "1990/1990-05-03". A relationship's own
-    begin and end are never compared: a composer credit from "1791" to
-    "1791-09-28" gives "1791/1791-09-28", not a single day. None when there
-    are no dates.
+    "1990-05-03", so the two give "1990/1990-05-03". The more exact date
+    must be kept itself, too: beside one from "1990-02" to "1990-03" and a
+    "1990-02-10", a relationship from "1990" to "1990-02-01" keeps its
+    "1990", as the "1990-02" gives way to the "1990-02-10", which is after
+    that relationship ended. A relationship's own begin and
+    end are never compared: a composer credit from "1791" to "1791-09-28"
+    gives "1791/1791-09-28", not a single day. None when there are no
+    dates.
     """
     # Unique first: each player credited with the same sessions repeats them.
     unique = set(spans)
     if not unique:
         return None
-    begins = [
-        begin
-        for begin, end in unique
-        if not any(_within(other, begin) and other <= _last_day(end) for other, _ in unique)
-    ]
-    ends = [
-        end
-        for begin, end in unique
-        if not any(_within(other, end) and _last_day(other) >= begin for _, other in unique)
-    ]
+    # The most exact dates first, so each partial one is only left out for
+    # one that is kept. Otherwise "1990-02" could stand in for the "1990"
+    # of the relationship ending on 1990-02-01 and then give way to
+    # "1990-02-10" itself, and the range would begin after that
+    # relationship ended.
+    begins: list[str] = []
+    for begin, end in sorted(unique, key=lambda span: -len(span[0])):
+        if not any(_within(other, begin) and other <= _last_day(end) for other in begins):
+            begins.append(begin)
+    ends: list[str] = []
+    for begin, end in sorted(unique, key=lambda span: -len(span[1])):
+        if not any(_within(other, end) and _last_day(other) >= begin for other in ends):
+            ends.append(end)
     # A partial date sorts before the dates within it, as it starts with
     # them, but ends after them
     first, last = min(begins), max(ends, key=_last_day)

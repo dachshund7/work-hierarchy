@@ -2011,6 +2011,10 @@ def test_recording_date_with_partial_dates(dates, expected):
         # A partial date isn't the same sessions as a more exact one outside
         # its relationship's range: these sessions ended before 1990-05-03
         ([("1990", "1990-02"), ("1990-05-03", None)], "1990/1990-05-03"),
+        # nor for one that is left out itself: the "1990-02" that gives way
+        # to 1990-02-10 doesn't stand in for the "1990" of sessions that
+        # ended before then
+        ([("1990", "1990-02-01"), ("1990-02", "1990-03"), ("1990-02-10", None)], "1990/1990-03"),
         # and these two ranges, each partial at one end, cover all of 2011
         ([("2011", "2011-03"), ("2011-06-01", "2011")], "2011"),
     ],

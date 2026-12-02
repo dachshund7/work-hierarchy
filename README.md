@@ -218,10 +218,14 @@ The rules:
   "2011-12" to "2011-12-07" give "2011-12/2011-12-07", as they began some
   time in December. A partial date is only left out for a more exact date
   in its own relationship's range: sessions from "1990" to "1990-02" ended
-  before one on "1990-05-03", so the two give "1990/1990-05-03". The dates
-  of other relationships
-  are left out, as they can be later (a mix) or about the release (the
-  phonographic copyright). Picard's `date` is the release date, and
+  before one on "1990-05-03", so the two give "1990/1990-05-03". Nor is it
+  left out for a date that is left out itself: sessions from "1990" to
+  "1990-02-01", beside others from "1990-02" to "1990-03" and one on
+  1990-02-10, give "1990/1990-03". The "1990-02" gives way to the
+  1990-02-10, which is after the first sessions ended, so their "1990"
+  stays. The dates of other relationships are left out, as they can be
+  later (a mix) or about the release (the phonographic copyright).
+  Picard's `date` is the release date, and
   `originaldate` the first release's, which for a reissue is the closer of
   the two. When MusicBrainz has no date, the tag is deleted. Picard has no
   standard field for it, so it's a Vorbis comment `RECORDINGDATE`, a `TXXX`
