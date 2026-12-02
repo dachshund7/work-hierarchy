@@ -82,6 +82,11 @@ SOUNDTRACK_TYPE = "Soundtrack"
 #: only part of the work, such as one of the tracks a movement is split into.
 PARTIAL_ATTRIBUTE = "partial"
 
+#: Type of the work attribute that gives its key, in English whatever the
+#: language of the title: "B minor" for "Ouvertüre nach französischer Art
+#: h-Moll, BWV 831".
+KEY_ATTRIBUTE = "Key"
+
 #: Guard against runaway climbs through bad data.
 MAX_DEPTH = 12
 
@@ -204,6 +209,10 @@ class WorkInfo:
     #: composers. Only used to tell a soundtrack's songs from its cues (see
     #: _uses_others_song).
     writers: tuple[str, ...] = ()
+    #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
+    #: MusicBrainz lets a work have an attribute more than once, as "High and
+    #: Dry" has eight COMPASS IDs, so there can be several.
+    keys: tuple[str, ...] = ()
 
     @classmethod
     def from_json(cls, node: Mapping[str, Any], name_artist: ArtistNamer = main_names) -> WorkInfo:
@@ -259,6 +268,13 @@ class WorkInfo:
             arranges=tuple(arranges),
             aliases=_alias_names(node),
             writers=tuple(writers),
+            keys=tuple(
+                dict.fromkeys(
+                    attribute["value"]
+                    for attribute in node.get("attributes") or ()
+                    if attribute.get("type") == KEY_ATTRIBUTE and attribute.get("value")
+                )
+            ),
         )
 
     @property
@@ -348,6 +364,8 @@ class Node:
     arrangement_of: WorkLink | None = None
     #: See WorkInfo.aliases; None when they weren't asked for.
     aliases: tuple[str, ...] | None = None
+    #: See WorkInfo.keys; None when the work was not looked up.
+    keys: tuple[str, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -376,6 +394,7 @@ class Node:
             if self.arrangement_of is None
             else {"id": self.arrangement_of.id, "title": self.arrangement_of.title},
             "aliases": None if self.aliases is None else list(self.aliases),
+            "keys": None if self.keys is None else list(self.keys),
         }
 
 
@@ -838,6 +857,7 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
             disambiguation=info.disambiguation if info else None,
             arrangement_of=info.arrangement_of if info else None,
             aliases=info.aliases if info else None,
+            keys=info.keys if info else None,
         )
         nodes.append(node)
         parent = node

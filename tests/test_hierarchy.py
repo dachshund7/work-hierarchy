@@ -978,6 +978,7 @@ def test_json_format():
         "arrangement_of": None,
         # The fixtures are saved without aliases
         "aliases": None,
+        "keys": [],
     }
     assert (act["name"], act["position"], act["part_total"]) == ("Akt I", 2, 31)
     assert act["part_attributes"] == ["act"]
@@ -1124,6 +1125,35 @@ def test_json_includes_composers():
     for segment in json.loads(to_json(segments))["segments"]:
         # The performed movements come from the release, the suite from its lookup
         assert [node["composers"] for node in segment["path"]] == [bach, bach]
+
+
+def test_json_includes_keys():
+    segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
+    for segment in json.loads(to_json(segments))["segments"]:
+        # In English, though the suite's title is German; its movements have none
+        assert [node["keys"] for node in segment["path"]] == [["B minor"], []]
+
+    # Unknown for a work not looked up, as the act here
+    segments = resolve(performances(recording("zauberfloete", 1, 2)), {}).segments
+    act, number = json.loads(to_json(segments))["segments"][0]["path"]
+    assert (act["keys"], number["keys"]) == (None, [])
+
+
+def test_keys_are_read_once_each():
+    def attribute(type, value):
+        return {"type": type, "value": value}
+
+    node = {
+        "id": "w",
+        "title": "Prelude and Fugue",
+        "attributes": [
+            attribute("Key", "E-flat minor"),
+            attribute("Key", "D-sharp minor"),
+            attribute("Key", "E-flat minor"),
+            attribute("GEMA ID", "1234567-001"),
+        ],
+    }
+    assert WorkInfo.from_json(node).keys == ("E-flat minor", "D-sharp minor")
 
 
 def test_composers_are_unknown_for_works_not_looked_up():

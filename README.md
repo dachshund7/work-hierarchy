@@ -231,7 +231,8 @@ A JSON object. Track 4 above:
           "aliases": [
             "French overture in B minor, BWV 831",
             "Overture in the French style, BWV 831"
-          ]
+          ],
+          "keys": ["B minor"]
         },
         {
           "id": "87f88e03-4f1d-3230-a37f-c12d23d8b091",
@@ -253,7 +254,8 @@ A JSON object. Track 4 above:
           ],
           "disambiguation": "",
           "arrangement_of": null,
-          "aliases": null
+          "aliases": null,
+          "keys": []
         }
       ],
       "work_index": 0,
@@ -283,7 +285,8 @@ A JSON object. Track 4 above:
           ],
           "disambiguation": "",
           "arrangement_of": null,
-          "aliases": null
+          "aliases": null,
+          "keys": []
         }
       ],
       "work_index": 0,
@@ -356,6 +359,10 @@ A JSON object. Track 4 above:
     Quintet'"; `null` if they weren't looked up. They're looked up for the
     works above the performed ones and for a work performed whole, but not
     for the movements of a work.
+  - `keys`: the work's keys on MusicBrainz, usually one, in English
+    whatever the language of its title: `["B minor"]` for "Ouvertüre nach
+    französischer Art h-Moll, BWV 831". Empty when MusicBrainz gives it
+    none; `null` if the work's own data couldn't be looked up.
 
 ### Grouping
 
