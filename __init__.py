@@ -34,12 +34,13 @@ CACHE_SECONDS = 10 * 60
 def picard_names(artist):
     """An artist's name and sort name as Picard tags a composer it finds itself.
 
-    That follows "Translate artist names" and "Use artist sort name for
-    translation" in Options > Metadata. The web service only gives the
-    aliases of related artists in some lookups, and never in work lookups,
-    so a composer with a name in another script is often only translated
-    from its sort name ("Tchaikovsky, Pyotr Ilyich"). Picard's function is
-    internal, so the main names are used if it fails.
+    That follows "Artist names", under "Translate names when available:",
+    and "Use artist sort name for translation", in Options > Metadata. The
+    web service only gives the aliases of related artists in some lookups,
+    and never in work lookups, so a composer with a name in another script
+    is often only translated from its sort name ("Tchaikovsky, Pyotr
+    Ilyich"). Picard's function is internal, so the main names are used if
+    it fails.
     """
     if _translate_artist_node is None:
         return main_names(artist)

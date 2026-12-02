@@ -7,9 +7,13 @@ works on the JSON documents returned by the MusicBrainz web service:
   ``work-level-rels`` (what Picard requests when "Use track relationships" is
   enabled), which contains the works the recording is a performance of, plus
   each work's own work relationships (so its immediate parent is known) and,
-  as ``artist-rels`` is requested too, its composers;
-* work lookups made with ``inc=work-rels+artist-rels``, used to climb from a
-  parent to its own parent, and so on up to the top-level work.
+  as ``artist-rels`` is requested too, its composers, and the artists who
+  made the recording, with the dates of their sessions;
+* work lookups made with ``inc=work-rels+artist-rels+aliases``, used to
+  climb from a parent to its own parent, and so on up to the top-level
+  work. Works performed whole are looked up too, for their other names
+  ("Trout Quintet"), and so are the works that numbered parts arrange, to
+  tell whether those parts are works of their own (see _work_index).
 
 MusicBrainz does not record where in a recording each work starts, so nothing
 here deals with timing: a track is described by the ordered list of works it
@@ -17,7 +21,9 @@ contains, and nothing more.
 
 Composers are named by MusicBrainz's main name and sort name unless a
 function is given to name them (see ArtistNamer), which the plugin uses to
-follow Picard's "Translate artist names" options.
+follow Picard's options for translating them: "Artist names", under
+"Translate names when available:", and "Use artist sort name for
+translation".
 """
 
 from __future__ import annotations
