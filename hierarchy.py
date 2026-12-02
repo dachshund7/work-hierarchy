@@ -7,8 +7,9 @@ works on the JSON documents returned by the MusicBrainz web service:
   ``work-level-rels`` (what Picard requests when "Use track relationships" is
   enabled), which contains the works the recording is a performance of, plus
   each work's own work relationships (so its immediate parent is known) and,
-  as ``artist-rels`` is requested too, its composers and lyricists, and
-  the artists who made the recording, with the dates of their sessions;
+  as ``artist-rels`` is requested too, its composers, lyricists and
+  arrangers, and the artists who made the recording, with the dates of
+  their sessions;
 * work lookups made with ``inc=work-rels+artist-rels+aliases``, used to
   climb from a parent to its own parent, and so on up to the top-level
   work. Works performed whole are looked up too, for their other names
@@ -19,11 +20,11 @@ MusicBrainz does not record where in a recording each work starts, so nothing
 here deals with timing: a track is described by the ordered list of works it
 contains, and nothing more.
 
-Composers and lyricists are named by MusicBrainz's main name and sort name
-unless a function is given to name them (see ArtistNamer), which the plugin
-uses to follow Picard's options for translating them: "Artist names", under
-"Translate names when available:", and "Use artist sort name for
-translation".
+Composers, lyricists and arrangers are named by MusicBrainz's main name and
+sort name unless a function is given to name them (see ArtistNamer), which
+the plugin uses to follow Picard's options for translating them: "Artist
+names", under "Translate names when available:", and "Use artist sort name
+for translation".
 """
 
 from __future__ import annotations
@@ -98,9 +99,19 @@ INSTRUMENTAL_ATTRIBUTE = "instrumental"
 #: linguistic content.
 NO_WORDS_LANGUAGE = "zxx"
 
-#: The credits of a work's words, which Picard writes to lyricist: an
-#: opera's librettist, and a song's lyricist.
-_LYRICIST_TYPES = frozenset({"librettist", "lyricist"})
+#: The credits of works read here, by MusicBrainz relationship type, and
+#: the tag Picard writes each to: the words, an opera's librettist or a
+#: song's lyricist, go in lyricist, and every kind of arrangement, for
+#: instruments, orchestra or voices, in arranger.
+_CREDIT_TAGS = {
+    "composer": "composer",
+    "librettist": "lyricist",
+    "lyricist": "lyricist",
+    "arranger": "arranger",
+    "instrument arranger": "arranger",
+    "orchestrator": "arranger",
+    "vocal arranger": "arranger",
+}
 
 #: Type of the work attribute that gives its key, in English whatever the
 #: language of the title: "B minor" for "Ouvertüre nach französischer Art
@@ -192,6 +203,10 @@ class Artist:
     id: str
     name: str
     sort_name: str = field(default="", compare=False)
+    #: When MusicBrainz dates the artist's credit, as for the work it wrote
+    #: or arranged, written as _date_span writes it: "1726/1731" for Bach,
+    #: composer of the Partita no. 1, BWV 825. None when it gives no date.
+    date: str | None = field(default=None, compare=False)
 
 
 def _alias_names(node: Mapping[str, Any]) -> tuple[str, ...] | None:
@@ -237,6 +252,10 @@ class WorkInfo:
     keys: tuple[str, ...] = ()
     #: The artists credited with its words, as its librettists or lyricists.
     lyricists: tuple[Artist, ...] = ()
+    #: The artists credited with arranging it, of any kind (see
+    #: _CREDIT_TAGS): Busoni, for "Nun komm' der Heiden Heiland, BWV 659,
+    #: BV B 27/3", his arrangement for piano.
+    arrangers: tuple[Artist, ...] = ()
     #: The languages of its words, as ISO 639-3 codes such as "deu", or
     #: NO_WORDS_LANGUAGE when it has none; empty when MusicBrainz doesn't
     #: say.
@@ -244,24 +263,34 @@ class WorkInfo:
 
     @classmethod
     def from_json(cls, node: Mapping[str, Any], name_artist: ArtistNamer = main_names) -> WorkInfo:
-        """A work node of the web service, its composers and lyricists named by ``name_artist``."""
+        """A work node of the web service, its artists named by ``name_artist``.
+
+        An artist credited more than once the same way, as composer, as
+        lyricist or as arranger, is read once, with the dates of all its
+        credits.
+        """
         parents = []
         parts = []
         arranges = []
-        composers: list[Artist] = []
-        lyricists: list[Artist] = []
+        # By tag and then artist ID, the artist and its credits' dates
+        credits: dict[str, dict[str, tuple[Artist, list[tuple[str, str]]]]] = {
+            tag: {} for tag in _CREDIT_TAGS.values()
+        }
         writers = []
         for rel in node.get("relations") or ():
             kind = rel.get("type")
             if rel.get("target-type") == "artist":
                 artist = rel.get("artist") or {}
-                if kind == "composer" or kind in _LYRICIST_TYPES:
-                    credited = composers if kind == "composer" else lyricists
-                    named = Artist(artist.get("id") or "", *name_artist(artist))
-                    if named.id and named not in credited:
-                        credited.append(named)
-                elif kind == "writer" and artist.get("id") and artist["id"] not in writers:
-                    writers.append(artist["id"])
+                artist_id = artist.get("id")
+                if kind in _CREDIT_TAGS and artist_id:
+                    credited = credits[_CREDIT_TAGS[kind]]
+                    if artist_id not in credited:
+                        credited[artist_id] = (Artist(artist_id, *name_artist(artist)), [])
+                    span = _span(rel)
+                    if span is not None:
+                        credited[artist_id][1].append(span)
+                elif kind == "writer" and artist_id and artist_id not in writers:
+                    writers.append(artist_id)
                 continue
             if rel.get("target-type") != "work" or kind not in ("parts", "arrangement"):
                 continue
@@ -292,7 +321,7 @@ class WorkInfo:
             type=node.get("type"),
             parents=tuple(parents),
             parts=tuple(parts),
-            composers=tuple(composers),
+            composers=_dated(credits["composer"]),
             disambiguation=node.get("disambiguation") or "",
             arranges=tuple(arranges),
             aliases=_alias_names(node),
@@ -304,7 +333,8 @@ class WorkInfo:
                     if attribute.get("type") == KEY_ATTRIBUTE and attribute.get("value")
                 )
             ),
-            lyricists=tuple(lyricists),
+            lyricists=_dated(credits["lyricist"]),
+            arrangers=_dated(credits["arranger"]),
             # As Picard reads them, from "languages" if it's there
             languages=tuple(node.get("languages") or filter(None, [node.get("language")])),
         )
@@ -403,6 +433,8 @@ class Node:
     #: work was not looked up.
     lyricists: tuple[Artist, ...] | None = None
     languages: tuple[str, ...] | None = None
+    #: See WorkInfo.arrangers; None when the work was not looked up.
+    arrangers: tuple[Artist, ...] | None = None
     #: See WorkInfo.writers, used for the lyricist tags but not in the
     #: JSON; None when the work was not looked up.
     writers: tuple[str, ...] | None = None
@@ -422,13 +454,8 @@ class Node:
                 {"id": link.id, "title": link.title, "position": link.position}
                 for link in self.collections
             ],
-            "composers": None
-            if self.composers is None
-            else [
-                # Named as the composer tags are, the sort name as in composersort
-                {"id": artist.id, "name": artist.name, "sort_name": artist.sort_name or artist.name}
-                for artist in self.composers
-            ],
+            "composers": _artists_json(self.composers),
+            "arrangers": _artists_json(self.arrangers),
             "disambiguation": self.disambiguation,
             "arrangement_of": None
             if self.arrangement_of is None
@@ -436,6 +463,21 @@ class Node:
             "aliases": None if self.aliases is None else list(self.aliases),
             "keys": None if self.keys is None else list(self.keys),
         }
+
+
+def _artists_json(artists: Sequence[Artist] | None) -> list[dict[str, Any]] | None:
+    if artists is None:
+        return None
+    # Named as the composer tags are, the sort name as in composersort
+    return [
+        {
+            "id": artist.id,
+            "name": artist.name,
+            "sort_name": artist.sort_name or artist.name,
+            "date": artist.date,
+        }
+        for artist in artists
+    ]
 
 
 @dataclass(frozen=True)
@@ -524,36 +566,61 @@ def recording_date(recording: Mapping[str, Any]) -> str | None:
     sessions given less precisely, not a sign they began earlier. A
     relationship's own begin and end are the two ends of a range, though:
     a performance from "2011-12" to "2011-12-07" began some time in
-    December. So a begin is compared only with begins, and an end with
-    ends, and only with a date in its own relationship's range: sessions
-    from "1990" to "1990-02" ended before one on "1990-05-03", so the two
-    give "1990/1990-05-03". None when no relationship has a date.
+    December (see _date_span). None when no relationship has a date.
     """
-    # Each relationship's begin and end: one with only one of them began
-    # and ended then. Unique, as each player credited with the same
-    # sessions repeats them.
-    spans: set[tuple[str, str]] = set()
+    spans = []
     for rel in recording.get("relations") or ():
         target, kind = rel.get("target-type"), rel.get("type")
         if (target, kind) != ("work", "performance") and not (
             target == "artist" and kind in _SESSION_ARTIST_TYPES
         ):
             continue
-        begin: str = rel.get("begin") or ""
-        end: str = rel.get("end") or ""
-        if begin or end:
-            spans.add((begin or end, end or begin))
-    if not spans:
+        span = _span(rel)
+        if span is not None:
+            spans.append(span)
+    return _date_span(spans)
+
+
+def _span(rel: Mapping[str, Any]) -> tuple[str, str] | None:
+    """When a relationship began and ended, or None when it has no dates.
+
+    A relationship with only one of them began and ended then, as a
+    conductor's "2011-12" or a singer's "ended 1992" does.
+    """
+    begin: str = rel.get("begin") or ""
+    end: str = rel.get("end") or ""
+    if not begin and not end:
+        return None
+    return begin or end, end or begin
+
+
+def _date_span(spans: Iterable[tuple[str, str]]) -> str | None:
+    """From the earliest begin of some relationships to the latest end, as an ISO 8601 interval.
+
+    "1937-11-08/1938-03-08", or a single date when they're all the same.
+    Dates can be partial, such as "2011-12" or "1992". A partial begin that
+    contains a more exact begin of another relationship is left out, as the
+    same sessions given less precisely (see recording_date), and so is such
+    an end, but only when the more exact date is in the partial date's own
+    range: a relationship from "1990" to "1990-02" ended before one on
+    "1990-05-03", so the two give "1990/1990-05-03". A relationship's own
+    begin and end are never compared: a composer credit from "1791" to
+    "1791-09-28" gives "1791/1791-09-28", not a single day. None when there
+    are no dates.
+    """
+    # Unique first: each player credited with the same sessions repeats them.
+    unique = set(spans)
+    if not unique:
         return None
     begins = [
         begin
-        for begin, end in spans
-        if not any(_within(other, begin) and other <= _last_day(end) for other, _ in spans)
+        for begin, end in unique
+        if not any(_within(other, begin) and other <= _last_day(end) for other, _ in unique)
     ]
     ends = [
         end
-        for begin, end in spans
-        if not any(_within(other, end) and _last_day(other) >= begin for _, other in spans)
+        for begin, end in unique
+        if not any(_within(other, end) and _last_day(other) >= begin for _, other in unique)
     ]
     # A partial date sorts before the dates within it, as it starts with
     # them, but ends after them
@@ -569,6 +636,11 @@ def _within(date: str, partial: str) -> bool:
 def _last_day(date: str) -> str:
     """A date with the month and day it lacks sorting last, as "2011-12-99" for "2011-12"."""
     return (date + "-99-99")[:10]
+
+
+def _dated(credited: Mapping[str, tuple[Artist, Sequence[tuple[str, str]]]]) -> tuple[Artist, ...]:
+    """Artists credited with a work, each dated by its credits (see Artist.date)."""
+    return tuple(replace(artist, date=_date_span(spans)) for artist, spans in credited.values())
 
 
 def apply_recording_date(metadata: MetadataLike, recording: Mapping[str, Any]) -> None:
@@ -968,6 +1040,7 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
             keys=info.keys if info else None,
             lyricists=info.lyricists if info else None,
             languages=info.languages if info else None,
+            arrangers=info.arrangers if info else None,
             writers=info.writers if info else None,
         )
         nodes.append(node)

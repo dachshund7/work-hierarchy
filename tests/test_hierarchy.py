@@ -388,7 +388,7 @@ def test_works_performed_whole_are_looked_up_for_their_aliases():
     assert node["aliases"] == ["The Erl-King", "Le Roi des aulnes"]
     # With no sort name, the name, as composersort has it
     assert node["composers"] == [
-        {"id": "schubert", "name": "Franz Schubert", "sort_name": "Franz Schubert"}
+        {"id": "schubert", "name": "Franz Schubert", "sort_name": "Franz Schubert", "date": None}
     ]
 
 
@@ -1172,8 +1172,10 @@ def test_json_format():
                 "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
                 "name": "Wolfgang Amadeus Mozart",
                 "sort_name": "Mozart, Wolfgang Amadeus",
+                "date": "1791",
             }
         ],
+        "arrangers": [],
         "disambiguation": "",
         "arrangement_of": None,
         # The fixtures are saved without aliases
@@ -1320,6 +1322,7 @@ def test_json_includes_composers():
             "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
             "name": "Johann Sebastian Bach",
             "sort_name": "Bach, Johann Sebastian",
+            "date": None,
         }
     ]
     for segment in json.loads(to_json(segments))["segments"]:
@@ -1356,19 +1359,21 @@ def test_keys_are_read_once_each():
     assert WorkInfo.from_json(node).keys == ("E-flat minor", "D-sharp minor")
 
 
-def test_composers_are_unknown_for_works_not_looked_up():
+def test_composers_and_arrangers_are_unknown_for_works_not_looked_up():
     segments = resolve(performances(recording("zauberfloete", 1, 2)), {}).segments
     # The path stops at the act, which is known only from the number's
     # relationship to it
     act, number = json.loads(to_json(segments))["segments"][0]["path"]
-    assert act["composers"] is None
+    assert act["composers"] is None and act["arrangers"] is None
     assert number["composers"] == [
         {
             "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
             "name": "Wolfgang Amadeus Mozart",
             "sort_name": "Mozart, Wolfgang Amadeus",
+            "date": "1791",
         }
     ]
+    assert number["arrangers"] == []
 
 
 def test_composers_are_read_once_each():
@@ -1407,6 +1412,108 @@ def test_composers_are_named_by_the_function_given():
     }
     [performance] = performances(recording, lambda artist: ("Named", "Named"))
     assert performance.work.composers[0].name == "Named"
+
+
+# Arrangers, and the dates of credits
+
+BUSONI = "cab67e98-340d-424e-baf1-b127902c200b"
+
+
+def test_arrangement_credits_its_arranger_and_their_dates():
+    chorale = ALL_WORKS[BV_B_27_3]
+    # Bach's chorale prelude of 1723, in Busoni's piano arrangement of 1898
+    [bach] = chorale.composers
+    assert (bach.name, bach.date) == ("Johann Sebastian Bach", "1723")
+    [busoni] = chorale.arrangers
+    assert (busoni.id, busoni.name, busoni.sort_name) == (
+        BUSONI,
+        "Ferruccio Busoni",
+        "Busoni, Ferruccio",
+    )
+    assert busoni.date == "1898"
+
+
+@pytest.mark.parametrize(
+    ("work_id", "date"),
+    [
+        # Partita no. 1, BWV 825
+        ("ddd67114-e7d5-4b79-bffc-38d6e9ea4ca9", "1726/1731"),
+        # Sonata for Piano in B minor, S. 178, dated less exactly at the start
+        ("df6d181d-989e-3aa7-a1e5-63cfd6b9f048", "1852/1853-02-02"),
+        # Die Zauberflöte, K. 620, begun and finished in the same year
+        ("e208c5f5-5d37-3dfc-ac0b-999f207c9e46", "1791"),
+        # Ouvertüre nach französischer Art, BWV 831, undated
+        ("13c7fae5-83ee-4a34-be2f-efbf7a0e6639", None),
+    ],
+)
+def test_composers_are_dated_by_their_credits(work_id, date):
+    [composer] = ALL_WORKS[work_id].composers
+    assert composer.date == date
+
+
+def credit(kind, artist_id, begin=None, end=None):
+    artist = {"id": artist_id, "name": artist_id.title(), "sort-name": artist_id.title()}
+    return {"target-type": "artist", "type": kind, "artist": artist, "begin": begin, "end": end}
+
+
+def test_artist_credited_twice_is_dated_by_both_credits():
+    node = {
+        "id": "w",
+        "title": "Revised Work",
+        "relations": [
+            credit("composer", "a", "1723", "1723"),
+            # A revision, dated more exactly
+            credit("composer", "a", "1740-03", "1740-05"),
+            credit("composer", "b"),
+        ],
+    }
+    composers = WorkInfo.from_json(node).composers
+    assert [(artist.id, artist.date) for artist in composers] == [
+        ("a", "1723/1740-05"),
+        ("b", None),
+    ]
+
+
+def test_credit_begun_less_exactly_than_it_ended_keeps_its_range():
+    # Begun some time in 1791, not on the day it was finished
+    node = {
+        "id": "w",
+        "title": "Opera",
+        "relations": [credit("composer", "a", "1791", "1791-09-28")],
+    }
+    [composer] = WorkInfo.from_json(node).composers
+    assert composer.date == "1791/1791-09-28"
+
+
+def test_every_kind_of_arrangement_credits_an_arranger():
+    node = {
+        "id": "w",
+        "title": "Arrangement",
+        "relations": [
+            credit("arranger", "a"),
+            credit("instrument arranger", "b"),
+            credit("orchestrator", "c"),
+            credit("vocal arranger", "d"),
+            # Read once, as arranger, though credited as two kinds
+            credit("orchestrator", "a"),
+            credit("composer", "e"),
+            credit("lyricist", "f"),
+        ],
+    }
+    info = WorkInfo.from_json(node)
+    assert [artist.id for artist in info.arrangers] == ["a", "b", "c", "d"]
+    assert [artist.id for artist in info.composers] == ["e"]
+    assert [artist.id for artist in info.lyricists] == ["f"]
+
+
+def test_json_includes_arrangers():
+    segments = resolve(busoni_chorale(2), ALL_WORKS).segments
+    preludes, chorale = json.loads(to_json(segments))["segments"][0]["path"]
+    busoni = {"id": BUSONI, "name": "Ferruccio Busoni", "sort_name": "Busoni, Ferruccio"}
+    # The set, 10 Choral Preludes, BV B 27, is undated
+    assert preludes["arrangers"] == [{**busoni, "date": None}]
+    assert chorale["arrangers"] == [{**busoni, "date": "1898"}]
+    assert [composer["date"] for composer in chorale["composers"]] == ["1723"]
 
 
 # Composers inherited from parent works

@@ -16,7 +16,10 @@ Tags classical music with its work and movement structure from MusicBrainz:
   can be told from the recording it reissues.
 - **Arrangements.** Each work in the `work_hierarchy` tag says which work
   it's an arrangement of, if it is one, so a lute arrangement of a violin
-  partita can be told from the partita, whose title it has.
+  partita can be told from the partita, whose title it has, and who
+  arranged it. Composers and arrangers come with the dates MusicBrainz gives
+  them, so Busoni's piano arrangement of a Bach chorale prelude has both
+  Bach's 1723 and Busoni's 1898.
 - **Other names.** Each work also gives its other names on MusicBrainz, in
   any language, so a player can find Schubert's "Quintett A-Dur, D. 667
   „Forellenquintett“" by "Trout".
@@ -259,9 +262,11 @@ A JSON object. Track 4 above:
             {
               "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
               "name": "Johann Sebastian Bach",
-              "sort_name": "Bach, Johann Sebastian"
+              "sort_name": "Bach, Johann Sebastian",
+              "date": null
             }
           ],
+          "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
           "aliases": [
@@ -285,9 +290,11 @@ A JSON object. Track 4 above:
             {
               "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
               "name": "Johann Sebastian Bach",
-              "sort_name": "Bach, Johann Sebastian"
+              "sort_name": "Bach, Johann Sebastian",
+              "date": null
             }
           ],
+          "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
           "aliases": null,
@@ -316,9 +323,11 @@ A JSON object. Track 4 above:
             {
               "id": "24f1766e-9635-4d58-a4d4-9413f9f98a4c",
               "name": "Johann Sebastian Bach",
-              "sort_name": "Bach, Johann Sebastian"
+              "sort_name": "Bach, Johann Sebastian",
+              "date": null
             }
           ],
+          "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
           "aliases": null,
@@ -375,14 +384,26 @@ A JSON object. Track 4 above:
   - `collections`: collections this work is part of, each with `id`, `title`
     and `position`.
   - `composers`: the work's composers as linked on MusicBrainz, each with
-    `id` (MusicBrainz artist ID), `name` and `sort_name`, the name to sort
-    by, as `composersort` has it ("Bach, Johann Sebastian"); `null` if the
-    work's own data couldn't be looked up. Picard's own `composer` and
-    `musicbrainz_composerid` tags cover only the performed works, while
-    these are given for every level of the hierarchy, named as the composer
-    tags are (see above), though never as credited. A part's `composers` are
-    empty when MusicBrainz links the composer only to its parent, even when
-    the composer tags are inherited (see above).
+    `id` (MusicBrainz artist ID), `name`, `sort_name`, the name to sort
+    by, as `composersort` has it ("Bach, Johann Sebastian"), and `date`;
+    `null` if the work's own data couldn't be looked up. Picard's own
+    `composer` and `musicbrainz_composerid` tags cover only the performed
+    works, while these are given for every level of the hierarchy, named as
+    the composer tags are (see above), though never as credited. A part's
+    `composers` are empty when MusicBrainz links the composer only to its
+    parent, even when the composer tags are inherited (see above).
+    - `date`: when they wrote the work, from the dates MusicBrainz gives
+      the credit, written as `recordingdate` is: "1726/1731" for the
+      Partita no. 1, BWV 825, "1791" for Die Zauberflöte. `null` when
+      MusicBrainz gives none, which is often.
+  - `arrangers`: the artists credited with arranging the work, as arranger,
+    instrument arranger, orchestrator or vocal arranger, all of which
+    Picard writes to `arranger` for the performed works; each with `id`,
+    `name`, `sort_name` and `date`, as for `composers`, and `null` if the
+    work's own data couldn't be looked up. Each date is its own credit's:
+    "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3", Busoni's piano
+    arrangement of Bach's chorale prelude, dates Bach's credit 1723 and
+    Busoni's 1898, when he made the arrangement.
   - `disambiguation`: the comment that MusicBrainz gives the work to tell it
     from works with the same title, such as "for two pianos, Busoni", or
     `""` when it has none; `null` if the work's own data couldn't be looked
