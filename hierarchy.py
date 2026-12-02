@@ -861,7 +861,8 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     performed work without composers takes those of its nearest ancestor that
     has some. A work credited to writers, MusicBrainz's credit for words and
     music together, as many songs are, credits its music already, so it
-    takes none, even when the musical it's in credits a composer.
+    takes none, even when the musical it's in credits a composer, and nor
+    do its parts (see _nearest_credits).
     """
     uncredited = [
         segment
@@ -877,14 +878,18 @@ def _nearest_credits(
     """Artists of each segment's nearest ancestor that ``credited`` gives some for.
 
     Each artist once, by ID, in the order of the segments: Schikaneder once
-    for a track of two numbers of "Die Zauberflöte" that credit no one.
+    for a track of two numbers of "Die Zauberflöte" that credit no one. An
+    ancestor credited to writers, for words and music together, is the
+    nearest one too, but gives no one: a verse of a song by its writer
+    takes neither the composer nor the lyricist of the musical the song is
+    in, as they didn't write it.
     """
     result: dict[str, Artist] = {}
     for segment in segments:
         for node in reversed(segment.path[:-1]):
             artists = credited(node)
-            if artists:
-                for artist in artists:
+            if artists or node.writers:
+                for artist in artists or ():
                     result.setdefault(artist.id, artist)
                 break
     return tuple(result.values())
@@ -935,7 +940,8 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     other than NO_WORDS_LANGUAGE: "Die Zauberflöte: Ouvertüre" has no words,
     and neither does a performance marked INSTRUMENTAL_ATTRIBUTE, for which
     Picard writes no lyricists either. A work credited to writers credits
-    its words already (see inherited_composers).
+    its words already, and its parts take no one either (see
+    inherited_composers).
     """
 
     def uncredited(segment: Segment) -> bool:

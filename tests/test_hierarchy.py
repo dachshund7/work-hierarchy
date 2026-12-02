@@ -1599,6 +1599,15 @@ def test_works_credited_to_writers_inherit_no_composers():
     assert inherited_composers(resolve(performed(song), works).segments) == ()
 
 
+def test_parts_of_works_credited_to_writers_inherit_no_composers():
+    # A verse of the song, which credits no one: the song's writer wrote it,
+    # not the musical's composer
+    song = work("s", "Musical: Song", parents=[link("t", "Musical", 1)], writers=["x"])
+    verse = work("v", "Musical: Song: Verse", parents=[link("s", "Musical: Song", 1)])
+    works = {"t": work("t", "Musical", composers=[MOZART]), "s": song}
+    assert inherited_composers(resolve(performed(verse), works).segments) == ()
+
+
 def test_no_composers_are_inherited_from_works_not_looked_up():
     number = without_composers(recording("zauberfloete", 1, 2))
     segments = resolve(performances(number), {}).segments
@@ -1730,6 +1739,17 @@ def test_works_credited_to_writers_inherit_no_lyricists():
         "n", "Opera: Song", parents=[link("t", "Opera", 1)], writers=["x"], languages=["eng"]
     )
     segments = resolve(performed(song), OPERA_WITH_LIBRETTIST).segments
+    assert inherited_lyricists(segments) == ()
+
+
+def test_parts_of_works_credited_to_writers_inherit_no_lyricists():
+    song = work(
+        "s", "Opera: Song", parents=[link("t", "Opera", 1)], writers=["x"], languages=["eng"]
+    )
+    verse = work(
+        "v", "Opera: Song: Verse", parents=[link("s", "Opera: Song", 1)], languages=["eng"]
+    )
+    segments = resolve(performed(verse), {**OPERA_WITH_LIBRETTIST, "s": song}).segments
     assert inherited_lyricists(segments) == ()
 
 

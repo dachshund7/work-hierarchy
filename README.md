@@ -192,10 +192,13 @@ The rules:
   scripts](#composer-names-in-other-scripts)). A work credited to a writer,
   MusicBrainz's credit for words and music together, as many songs are,
   takes none: a song of a musical, by its writer, doesn't take the
-  musical's composer, as Picard writes the writer to `writer`.
+  musical's composer, as Picard writes the writer to `writer`. Nor do its
+  parts: the nearest work above a verse of the song that credits anyone
+  is the song, and the song's writer wrote it, not the musical's composer.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
-  librettists and lyricists are added to `lyricist` and `_lyricistsort`, after
+  librettists and lyricists, none if it credits only a writer, as that
+  song does, are added to `lyricist` and `_lyricistsort`, after
   any Picard set, and once each by name, as Picard writes no IDs for them. On
   one recording of Die Zauberflöte, "Die Zauberflöte: Akt II. „Tamino mein! O
   welch Glück!” (Pamina, Tamino)" credits no one, though the numbers around it
