@@ -227,7 +227,7 @@ def tag(metadata, in_track, works, title=None):
             5,
             ("Chorale", 5),
         ),
-        # but a dash or slash between numbers is a range or list, not the parent's
+        # but a dash, slash or comma between numbers is a range or list, not the parent's
         (
             "Requiem: I. – II. Dies irae",
             "Requiem, op. 89, B. 165: I. oddíl",
@@ -239,6 +239,18 @@ def tag(metadata, in_track, works, title=None):
             "Requiem, op. 89, B. 165: I. oddíl",
             2,
             ("I. / II. Dies irae", None),
+        ),
+        (
+            "Requiem: I., II. Dies irae",
+            "Requiem, op. 89, B. 165: I. oddíl",
+            2,
+            ("I., II. Dies irae", None),
+        ),
+        (
+            "Requiem: I./II. Dies irae",
+            "Requiem, op. 89, B. 165: I. oddíl",
+            2,
+            ("I./II. Dies irae", None),
         ),
         # A hyphen inside a word joins it: it isn't the end of the prefix,
         ("Goldberg-Variationen: Aria", "Goldberg-Variationen, BWV 988", 1, ("Aria", None)),
@@ -765,6 +777,7 @@ def test_numbers_that_movements_repeat_do_not_make_them_works():
         ("Concerto in D major, TWV 51:D7", ["twv 51:d7"]),
         ("Sonata in G major, Hob. XVI:G1", ["hob xvi:g1"]),
         ("Piano Sonata in B minor, S178/R21", ["s 178/r21"]),
+        ("Siegfried Idyll, WWV 103", ["wwv 103"]),
         ("Piano Sonata no. 11 in A major, K. 331", ["k 331"]),
         ("4 Impromptus, op. 90, D. 899", ["op 90", "d 899"]),
         # The name of the movement after the colon isn't a number in the set
@@ -958,6 +971,18 @@ def test_shortened_work_title_names_no_part_of_a_movement():
         assert first_excerpt(metadata) is None
 
 
+def test_catalogue_number_names_no_part_of_a_movement():
+    # A catalogue number the parent's title lacks leaves the movement its own
+    # name, whatever separates it from the title, rather than naming it
+    # "HWV 348"
+    suite = work("s", "Water Music Suite no. 1 in F major")
+    ouverture = work("o", f"{suite.title}: I. Ouverture", parents=[link("s", suite.title, 1)])
+    for separator in (", ", ": ", " - "):
+        metadata = tagged(ouverture, f"{suite.title}{separator}HWV 348", {"s": suite})
+        assert metadata["movement"] == "Ouverture"
+        assert first_excerpt(metadata) is None
+
+
 def test_part_of_a_movement_keeps_its_title_when_work_title_word_appears_in_it():
     # "I" in "Act I. Prologue" is a single word of "I Pagliacci", not a
     # quote of the opera's title
@@ -1064,6 +1089,9 @@ def sonata_section(title, attributes=("partial",)):
         # no list before a colon or a dash
         ("Piano Sonata in B minor, S178/R21: Lento assai", "Lento assai"),
         ("Klaviersonate h-Moll, S178/R21 - Lento assai", "Lento assai"),
+        ("Klaviersonate h-Moll, S178/R21: Lento assai", "Lento assai"),
+        # A lettered part after ": " isn't read as a catalogue number ("B.")
+        ("Klaviersonate h-Moll: B. 1. Allegro", "B. 1. Allegro"),
         # After a comma
         (
             "Sonata in B Minor, Part 1: Lento assai - allegro energico",
@@ -1130,9 +1158,21 @@ def test_sections_after_the_whole_title_may_repeat_its_words(work_title, section
         ),
         (
             "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28 (1895): Epilog",
+            "Epilog",
+        ),
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28 (1895): Epilog (live)",
+            "Epilog (live)",
+        ),
+        (
+            "Till Eulenspiegels lustige Streiche",
             "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: II. Tills Streiche",
             "II. Tills Streiche",
         ),
+        # A lettered part after ": " stays intact, not read as a catalogue number
+        ("Symphony", "Symphony: B. 1. Allegro", "B. 1. Allegro"),
         # After a shortened form of the work's title
         ("Sinfonie Nr. 7 C-Dur", "Sinfonie Nr. 7, op. 105: Adagio", "Adagio"),
         # The section's own number, though the numbers have it too
@@ -1223,6 +1263,10 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         ("Boléro", "Boléro, M. 81"),
         ("Boléro", "Boléro, M81"),
         ("Piano Sonata no. 3 in C major", "Piano Sonata no. 3 in C major, op. 2/3"),
+        # whatever separates it from the title
+        ("Boléro", "Boléro: M. 81"),
+        ("Boléro", "Boléro - M. 81"),
+        ("Till Eulenspiegels lustige Streiche", "Till Eulenspiegels lustige Streiche - Op. 28"),
         # and its number in a set, in any language
         ("Klaviersonate Nr. 3 C-Dur", "Klaviersonate Nr. 3 C-Dur, op. 2 Nr. 3"),
         ("Sonate pour piano en ut majeur", "Sonate pour piano en ut majeur, op. 2 n° 3"),
@@ -1254,6 +1298,7 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         ("Yesterday", "Yesterday {Live} - 2009 Remaster"),
         ("Yesterday", "Beatles: Yesterday (Live) - 2009 Remaster"),
         ("Boléro", "Boléro, M. 81 (live) - 2009 Remaster"),
+        ("Boléro", "Boléro, M. 81 (live) – 2009 Remaster"),
         # A number before a dash: a track's, a composer's initial or a book's
         ("Bohemian Rhapsody", "Track 1. Bohemian Rhapsody - 2011 Remaster"),
         ("Symphony no. 3", "Charles V. Stanford - Symphony no. 3"),
@@ -1298,13 +1343,14 @@ def test_titles_naming_only_the_work_name_no_section(work_title, title):
         ("Hey Jude", "Medley: Yesterday / Hey Jude / Let It Be"),
         # The work's title after the composer and a word that isn't the work's
         ("Suite no. 1 in G major, BWV 1007", "Bach: Cello Suite no. 1 - Prelude"),
-        # A ";" or "/" before the dash: what follows it may be the start of
-        # the section, the dash joining two of its tempos, or another work
+        # A ";" or "/" before the separator: what follows it may be the start
+        # of the section, the dash joining two of its tempos, or another work
         (
             "Sinfonia nro 7 C-duuri, op. 105",
             "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -",
         ),
         ("Michelle", "Yesterday / Michelle - Live"),
+        ("Michelle", "Yesterday / Michelle: Live"),
     ],
 )
 def test_titles_naming_more_than_the_work_and_a_section_name_no_section(work_title, title):

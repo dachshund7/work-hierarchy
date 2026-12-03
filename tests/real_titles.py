@@ -632,7 +632,8 @@ NOW = {
     },
     # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalogue number
     "a4c3bb91-929f-3daf-9b6b-171678700358": {
-        # A comma after a catalogue number the work's title lacks, not read as a separator
+        # No separator between the work's title and a catalogue number it lacks,
+        # and no ": " or " - " after it
         "Till Eulenspiegels lustige Streiche Op. 28, Bar 137": None,
         "Till Eulenspiegels lustige Streiche Op. 28, Bar 485": None,
     },

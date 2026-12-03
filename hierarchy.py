@@ -151,9 +151,12 @@ _TITLE_MOVEMENT_RE = re.compile(r"^(?P<work>.+):\s+(?P<num>[IVXLCDM]+)\.\s+(?P<m
 #: A part number, matched at the start of a name ("V. Passepied I") or
 #: searched for after other words ("Sonate en Si Mineur 1. Lento Assai").
 _NUMERAL_RE = re.compile(r"(?<!\S)(?P<num>[IVXLCDM]+|\d+)\.\s+(?=\S)")
+#: A part number at the start of a name, followed by a space ("V. Passepied I")
+#: or a range/list separator ("I., II. Dies irae", "I./II. Dies irae").
+_LEADING_NUMERAL_RE = re.compile(r"^(?P<num>[IVXLCDM]+|\d+)\.(?:\s+|[,/–—-]\s*)(?=\S)")
 #: What can come between a number of the parent's and the part's own number,
 #: as the ". " in "Requiem: I. III. Sequentia" (see _parent_prefix).
-_BEFORE_OWN_NUMBER_RE = re.compile(r"^[\s.:,]+")
+_BEFORE_OWN_NUMBER_RE = re.compile(r"^[\s.:]+")
 _OPENING_BRACKETS = "([{"
 _CLOSING_BRACKETS = ")]}"
 _OPENING_BRACKET_RE = re.compile(f"[{re.escape(_OPENING_BRACKETS)}]")
@@ -166,7 +169,7 @@ _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000
 _CATALOGUES = frozenset({
     "anh", "b", "bb", "buxwv", "bwv", "cw", "d", "fp", "fwv", "gwv", "h", "hob", "hwv", "jw", "k",
     "kv", "l", "lwv", "m", "mwv", "op", "rv", "s", "sv", "swv", "sz", "trv", "twv", "w", "wab",
-    "wd", "woo", "wq", "z", "zwv",
+    "wd", "woo", "wq", "wwv", "z", "zwv",
 })  # fmt: skip
 #: Catalogues that number their groups in Roman numerals, as in "Hob. XVI:52".
 _ROMAN_CATALOGUES = frozenset({"hob", "jw"})
@@ -1405,10 +1408,11 @@ def _section(title: str, work: Node) -> str | None:
     None if the title names only the work. It can be the work's own title,
     or a shortened form of it ("Sinfonie Nr. 7 C-Dur" for "Sinfonie Nr. 7
     C-Dur, op. 105"), or add a catalogue number MusicBrainz's title lacks
-    ("Boléro, M. 81"): what follows the work's title then has no word of
-    its own but those of catalogue numbers. Such a number is the work's
-    before a section too (see _without_catalogue_numbers): "Till
-    Eulenspiegels lustige Streiche, op. 28: Epilog" names the "Epilog".
+    ("Boléro, M. 81", "Boléro - M. 81"): what follows the work's title then
+    has no word of its own but those of catalogue numbers. After a comma,
+    such a number is the work's before a section too (see
+    _without_catalogue_numbers): "Till Eulenspiegels lustige Streiche, op.
+    28: Epilog" names the "Epilog".
     After the whole of the work's title, any other word names a section,
     though the title has it too: "Introduction and Allegro: Allegro" names
     the Allegro.
@@ -1435,10 +1439,11 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
 
     It doesn't when it's empty, the name the part already has, or has no
     word but those of the work's title and catalogue numbers (see
-    _names_only). Those words do name a part after the whole of the work's
-    title (``whole``). What's only in brackets names one too, as it follows
-    a separator: "[Recapitulation]" in "Piano Sonata in B minor, S. 178:
-    [Recapitulation]".
+    _names_only). The work's title's words do name a part after the whole
+    of it (``whole``), but a catalogue number alone never does, whatever
+    separates it from the title: "M. 81" in "Boléro - M. 81". What's only
+    in brackets names one, as it follows a separator: "[Recapitulation]" in
+    "Piano Sonata in B minor, S. 178: [Recapitulation]".
     """
     return bool(name and name != own_name and not _names_only(name, "" if whole else work_title))
 
@@ -1446,10 +1451,11 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
 def _part_after_work(title: str, work_title: str) -> tuple[str, bool]:
     """What a recording's title names after a work's title, and whether it quoted the whole title.
 
-    Strips any trailing continuation dash and any leading catalogue numbers
-    the work's title lacks (see _without_catalogue_numbers). Returns ("",
-    False) if the title is the work's own, can't be read as naming a part
-    of it (see _without_work), or introduces another work with a "/" or ";".
+    Strips any trailing continuation dash and, when a comma ends the work's
+    title, any leading catalogue numbers the work's title lacks (see
+    _without_catalogue_numbers). Returns ("", False) if the title is the
+    work's own, can't be read as naming a part of it (see _without_work),
+    or introduces another work with a "/" or ";".
     """
     title = _without_continuation(title.strip())
     if _fold(title) == _fold(work_title):
@@ -1462,24 +1468,30 @@ def _part_after_work(title: str, work_title: str) -> tuple[str, bool]:
         end, whole = _parent_prefix(title, work_title)
     if end and title[:end].rstrip().endswith(_LIST_SEPARATORS):
         return "", False
-    return _without_catalogue_numbers(title[end:].strip()), whole
+    rest = title[end:].strip()
+    if end and title[:end].rstrip().endswith(","):
+        rest = _without_catalogue_numbers(rest)
+    return rest, whole
 
 
 def _without_catalogue_numbers(name: str) -> str:
-    """What follows a work's title, without the catalogue numbers it starts with.
+    """What follows a work's title after a comma, without the catalogue numbers it starts with.
 
     The numbers are the work's, in a title that has them where
     MusicBrainz's doesn't, and the section comes after them: "op. 28, TrV
     171: I. Es war einmal ein Schalksnarr", after "Till Eulenspiegels
-    lustige Streiche", is "I. Es war einmal ein Schalksnarr". The
-    section's own number stays, though the numbers have it too: "op. 2 no.
-    1: 1. Allegro" is "1. Allegro" (see _is_catalogue_numbers).
+    lustige Streiche", is "I. Es war einmal ein Schalksnarr". A bracketed
+    note like a year between the numbers and ": " is skipped too: "op. 28
+    (1895): Epilog" is "Epilog". The section's own number stays, though the
+    numbers have it too: "op. 2 no. 1: 1. Allegro" is "1. Allegro" (see
+    _is_catalogue_numbers).
 
     Nothing is left of "M. 81 (excerpt)", after "Boléro": what's in
     brackets after the numbers names no section, as it doesn't after the
-    title. Nor of "M. 81 (live) - 2009 Remaster", with a dash after a
-    bracket, nor of "M. 81 / La Valse": what follows a "/" or ";" is
-    another work, after the numbers as after the title.
+    title. Nor of "M. 81 (live) - 2009 Remaster" or "M. 81 (live) – 2009
+    Remaster", with a dash after a bracket, nor of "M. 81 / La Valse": what
+    follows a "/" or ";" is another work, after the numbers as after the
+    title.
     """
     rest = name
     for match in _WORD_RE.finditer(name):
@@ -1493,12 +1505,37 @@ def _without_catalogue_numbers(name: str) -> str:
             rest = ""
         elif following[:1] and following[0] in _SEPARATORS:
             rest = _LEADING_SEPARATORS_RE.sub("", following)
-        elif _only_brackets(after) or (
-            after.lstrip()[:1] in _OPENING_BRACKETS
-            and _outside_brackets(after).lstrip().startswith(("- ", *_LIST_SEPARATORS))
-        ):
+        elif after.lstrip()[:1] in _OPENING_BRACKETS:
+            after_brackets = _after_brackets(after)
+            if after_brackets.startswith(": "):
+                rest = after_brackets[len(": ") :].strip()
+            elif not _WORD_RE.search(after_brackets) or after_brackets.startswith((
+                "- ",
+                "– ",
+                "— ",
+                *_LIST_SEPARATORS,
+            )):
+                rest = ""
+        elif not _WORD_RE.search(after):
             rest = ""
     return rest
+
+
+def _after_brackets(text: str) -> str:
+    """A text without any bracketed groups it starts with, or "" if one isn't closed."""
+    while text.lstrip()[:1] in _OPENING_BRACKETS:
+        depth = 0
+        for i, char in enumerate(text):
+            if char in _OPENING_BRACKETS:
+                depth += 1
+            elif char in _CLOSING_BRACKETS:
+                depth -= 1
+                if depth == 0:
+                    text = text[i + 1 :]
+                    break
+        else:
+            return ""
+    return text.lstrip()
 
 
 def _names_only(name: str, work_title: str) -> bool:
@@ -1550,10 +1587,11 @@ def _without_work(title: str, work_title: str) -> str:
       as in "Sonate en Si Mineur 1. Lento Assai - Allegro energico", or
       follow the dash, as in "Sonate h-Moll, Konzert am 15. Mai - Andante",
       where the number is a date's, and the title doesn't say which.
-    - a ";" or "/" comes before the first dash. What follows it may be the
-      start of the section, the dash joining two of its tempos, as in
-      "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -", or
-      another work, as in "Yesterday / Michelle - Live" for "Michelle".
+    - a ";" or spaced "/" comes before the separator. What follows it may
+      be the start of the section, the dash joining two of its tempos, as
+      in "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -", or
+      another work, as in "Yesterday / Michelle - Live" or "Yesterday /
+      Michelle: Live" for "Michelle".
     - what follows the separator is the work's title, whatever it has in
       brackets (see _is_title): "Opening: Bohemian Rhapsody (stage intro)"
       or "Ten - Bolero (short version)".
@@ -1570,19 +1608,20 @@ def _without_work(title: str, work_title: str) -> str:
         return quoting
     i = _find_outside_brackets(title, ": ")
     if i != -1:
-        rest = title[i + len(": ") :].strip()
+        before, rest = title[:i], title[i + len(": ") :].strip()
+        if _LIST_SEPARATOR_RE.search(_outside_brackets(before)):
+            return ""
     else:
         i = _find_outside_brackets(title, " - ")
         if i == -1:
             return ""
-        before = title[:i]
+        before, rest = title[:i], title[i + len(" - ") :].strip()
         if (
             before.rstrip().endswith(tuple(_CLOSING_BRACKETS))
             or _has_part_number(before)
             or _LIST_SEPARATOR_RE.search(_outside_brackets(before))
         ):
             return ""
-        rest = title[i + len(" - ") :].strip()
     if _quoting(rest, work_title) or _starts_with_title_before_bracket(rest, work_title):
         return _without_work(rest, work_title)
     named = _only_brackets(rest) or _is_title(rest, work_title) or _has_further_on(rest, work_title)
@@ -1983,8 +2022,8 @@ def _bracket_depths(text: str) -> Iterator[tuple[str, int]]:
 
 
 def _starts_with_number(title: str) -> bool:
-    """Whether a title starts with a part number, as "V. Passepied I" does."""
-    match = _NUMERAL_RE.match(title)
+    """Whether a title starts with a part number, as "V. Passepied I" or "I., II. Dies irae"."""
+    match = _LEADING_NUMERAL_RE.match(title)
     return match is not None and _numeral_value(match.group("num")) is not None
 
 

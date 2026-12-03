@@ -131,9 +131,12 @@ The rules:
   is when the part's own number follows it, the parent's title being
   shortened to its number: "Requiem: I. III. Sequentia" is "Sequentia",
   number III, too. A hyphen inside a word joins it and doesn't end the
-  parent's title: "Große Fuge B-dur, op. 133: b. Meno mosso e moderato"
-  names "b. Meno mosso e moderato" after the colon, not "dur, op. 133: …"
-  after the hyphen.
+  parent's title: "Goldberg-Variationen: Aria" under "Goldberg-Variationen,
+  BWV 988" is "Aria", and "Symphony no. 4 in B-dur: I. Adagio" under
+  "Symphony no. 4 in B-flat major, op. 60" keeps its title rather than
+  becoming "dur: I. Adagio". (For a partial recording, "Große Fuge B-dur,
+  op. 133: b. Meno mosso e moderato" then reads after the colon instead,
+  naming "b. Meno mosso e moderato".)
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal
@@ -181,11 +184,19 @@ The rules:
   105". After the whole of the work's title, every word of it, though,
   other words name a section even when the title has them too:
   "Introduction and Allegro: Allegro" gets the `movement` "Allegro".
-  A catalogue number MusicBrainz's title lacks is the work's before a section
-  too: "Till Eulenspiegels lustige Streiche, op. 28: Epilog" gets the
-  `movement` "Epilog", and "Boléro, M. 81 (excerpt)" none. Two catalogue
-  numbers joined by a "/" are read as one, as Searle's and Raabe's are in
-  "Piano Sonata in B minor, S178/R21: Lento assai", which gets "Lento
+  A catalogue number MusicBrainz's title lacks, after a comma, is the work's
+  before a section too (with a bracketed note like a year before ": "
+  skipped): "Till Eulenspiegels lustige Streiche, op. 28: Epilog" and "Till
+  Eulenspiegels lustige Streiche, op. 28 (1895): Epilog" get the `movement`
+  "Epilog", and "Boléro, M. 81 (excerpt)" none. After ": " or a dash, what
+  looks like one stays part of the section, so a lettered part keeps its
+  letter: "Symphony: B. 1. Allegro" gets "B. 1. Allegro". A catalogue
+  number alone names no section, though, whatever separates it from the
+  title: "Boléro: M. 81" and "Boléro - M. 81" get none, as "Boléro, M. 81"
+  does. Nor do measure numbers alone, which look like one: "Piano Sonata in
+  B minor, S. 178: m. 105–118" gets none. Two
+  catalogue numbers joined by a "/" are read as one, as Searle's and Raabe's
+  are in "Piano Sonata in B minor, S178/R21: Lento assai", which gets "Lento
   assai". The section's own
   number stays, though the catalogue number has it too: "Piano Sonata no. 1
   in F minor, op. 2 no. 1: 1. Allegro" gets "1. Allegro". The work after the
@@ -206,12 +217,13 @@ The rules:
   energico", with a number before the dash: the section may start at the
   number, as it does there, or follow the dash, as in "Sonate h-Moll,
   Konzert am 15. Mai - Andante", and the title doesn't say which. So it is
-  with a ";" or "/" before the dash: for Sibelius's "Sinfonia nro 7
+  with a ";" or "/" before the separator: for Sibelius's "Sinfonia nro 7
   C-duuri, op. 105", "Symphony No. 7 in C major Op. 105; Vivacissimo -
   Adagio -" may name "Vivacissimo - Adagio" or "Adagio", and in "Yesterday
-  / Michelle - Live", for "Michelle", the dash follows another song. A "/"
-  with no space beside it joins catalogue numbers instead, and doesn't
-  count: "Klaviersonate h-Moll, S178/R21 - Lento assai" names "Lento assai".
+  / Michelle - Live" or "Yesterday / Michelle: Live", for "Michelle", the
+  separator follows another song. A "/" with no space beside it joins
+  catalogue numbers instead, and doesn't count: "Klaviersonate h-Moll,
+  S178/R21 - Lento assai" names "Lento assai".
   Separators in brackets don't count, here or for a movement split into
   tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section,
   and nor does "Piano Sonata (op. 1 - live)" under "Piano
