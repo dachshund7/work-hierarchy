@@ -125,12 +125,34 @@ The rules:
   "Ouvertüre", number I, not a part of "Akt I". It's the parent's when the
   parent's title goes on as the part's does, as a numbered level's does:
   "Requiem: I. oddíl: III. Sequentia: Quid sum miser" under "Requiem, op.
-  89, B. 165: I. oddíl" is "Sequentia: Quid sum miser", number III.
+  89, B. 165: I. oddíl" is "Sequentia: Quid sum miser", number III. So it
+  is when the part's own number follows it, the parent's title being
+  shortened to its number: "Requiem: I. III. Sequentia" is "Sequentia",
+  number III, too. A hyphen inside a word joins it and doesn't end the
+  parent's title: "Große Fuge B-dur, op. 133: b. Meno mosso e moderato"
+  names "b. Meno mosso e moderato" after the colon, not "dur, op. 133: …"
+  after the hyphen.
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal
   Fireworks, HWV 351: Ia. Overture – Adagio", rather than "Ouverture", which
   MusicBrainz links all the halves to. The levels above stay in `movement`.
+  A title that doesn't start with the work's title as MusicBrainz has it is
+  read from where it quotes it, after words of the work's title in another
+  order ("Royal Fireworks Music - Overture - Adagio" names "Overture -
+  Adagio"). Otherwise, as for a title in another language, it is read as
+  "<Work>: <Part>" or "<Work> - <Part>": "Feuerwerksmusik: Ouvertüre (Teil 1)"
+  names "Ouvertüre (Teil 1)". It names no part, and the track keeps the
+  movement's name, when the title names only the work (a shortened form, or
+  with a catalogue number MusicBrainz's title lacks), when another work
+  follows it after a "/" or ";", when what follows the separator is the
+  work's title, whatever it has in brackets ("Handel: Music for the Royal
+  Fireworks (excerpt)", "Handel: Royal Fireworks Music (excerpt)"), or has
+  the work's title further on, after other words: in "Bach: Cello Suite no.
+  1 - Prelude - part 1", for the Prélude of "Suite no. 1 in G major, BWV
+  1007", what follows the ": " isn't all the movement. Nor when a dash
+  follows a bracket, as it then adds the performer or the version to what
+  the bracket says: "Music for the Royal Fireworks (excerpt) - Handel".
   A track that contains other works too, such as the end of the overture
   and the Bourrée after it, keeps the works' names, as its title names them
   all. A dash at the end of the title, which marks a part that runs on into
@@ -147,10 +169,54 @@ The rules:
   sostenuto – Lento assai". A title that names only the work gets no
   movement tags: a shortened form of the work's title ("Sinfonie Nr. 7
   C-Dur" for "Sinfonie Nr. 7 C-Dur, op. 105"), one with a catalogue number
-  MusicBrainz's title lacks ("Boléro, M. 81"), or one with the work after
-  the ": " rather than before it ("Liszt: Piano Sonata in B minor").
+  MusicBrainz's title lacks, however it's written ("Boléro, M. 81",
+  "Boléro, M81"), or one with the work after the ": " rather than before
+  it ("Liszt: Piano Sonata in B minor"). Each word of a catalogue number
+  counts once, so "Boléro, op. 2 2" gets the `movement` "op. 2 2", its
+  last "2" being neither the number's nor the title's. A title that skips
+  words of the work's names only the work with them after it too:
+  "Symphony No. 7, Op. 105 - C major" for "Symphony no. 7 in C major, op.
+  105". After the whole of the work's title, every word of it, though,
+  other words name a section even when the title has them too:
+  "Introduction and Allegro: Allegro" gets the `movement` "Allegro".
+  A catalogue number MusicBrainz's title lacks is the work's before a section
+  too: "Till Eulenspiegels lustige Streiche, op. 28: Epilog" gets the
+  `movement` "Epilog", and "Boléro, M. 81 (excerpt)" none. The section's own
+  number stays, though the catalogue number has it too: "Piano Sonata no. 1
+  in F minor, op. 2 no. 1: 1. Allegro" gets "1. Allegro". The work after the
+  ": " can be followed by a section ("Liszt: Sonata for Piano in B minor, S.
+  178: Andante sostenuto"). So can the work's title with its words in another
+  order: "Piano Sonata in B minor S 178, Andante sostenuto - Quasi Adagio"
+  gets the `movement` "Andante sostenuto - Quasi Adagio", the comma ending the
+  work's title, not the dash. Wherever the work's title is, what follows it
+  after a "/" or ";" is another work, not a section: "Yesterday / Michelle"
+  and "Medley: Yesterday / Hey Jude" name no section of "Yesterday", and
+  after a catalogue number MusicBrainz's title lacks, "Boléro, M. 81 / La
+  Valse" names none of "Boléro".
+  The titles that aren't read as "<Work>: <Part>" (see above) name none
+  either: "Medley: Yesterday / Hey Jude" for "Hey Jude", with the work's title
+  further on, "Opening: Bohemian Rhapsody (stage intro)", with the work's
+  title after the ": ", "Yesterday (Live) - 2009 Remaster", with a dash
+  after a bracket, and "Sonate en Si Mineur 1. Lento Assai - Allegro
+  energico", with a number before the dash: the section may start at the
+  number, as it does there, or follow the dash, as in "Sonate h-Moll,
+  Konzert am 15. Mai - Andante", and the title doesn't say which.
   Separators in brackets don't count, here or for a movement split into
-  tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section.
+  tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section,
+  and nor does "Piano Sonata (op. 1 - live)" under "Piano
+  Sonata, op. 1", or a title with the work's in brackets, "(Yesterday: Live
+  at Shea Stadium)" or "Beatles - (Yesterday: live)". Nor does what's only in
+  brackets after a separator, as it doesn't after the work's title: it says
+  something of the track, not which part it is. "Yesterday: (live)" and
+  "Beatles - (live)" name no section, and "Music for the Royal Fireworks:
+  (Adagio)" leaves the movement its own name.
+  These rules read a title's shape, not what its words mean, so two cases
+  come out wrong. What follows a dash after the work's title is taken for
+  a section even when it's the track's version or performer:
+  "Yesterday - Remastered 2009" gets the `movement` "Remastered 2009", and
+  "Requiem, K. 626 - Live" gets "Live". And a dash after a bracket is
+  taken for one that adds to it, even when the bracket translates the
+  title: "Vltava (Die Moldau) - Allegro" names no section.
 - When a track contains several works, their names are joined with " / ".
   Levels they share are named once ("Akt II: „Die Strahlen…” / „Heil sei
   euch…”"). `movementnumber` is the first one's.
@@ -180,8 +246,17 @@ The rules:
   numeral>. <Movement>", as the Work & Movement plugin does, for `work`,
   `movement` and `movementnumber`. A dash at the end, which marks a
   movement that runs on into the next track, is left out: "Symphony no. 5
-  in C minor, op. 67: III. Allegro –" gets the `movement` "Allegro".
-  `work_hierarchy` still only describes the works MusicBrainz links.
+  in C minor, op. 67: III. Allegro –" gets the `movement` "Allegro". A
+  track with only part of such a movement, whose title names the part, is
+  named as it would be if MusicBrainz linked the movement to its work:
+  "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude: Coda" gets
+  the `movement` "Prélude: Coda" and the `movementnumber` 1, and its `work`
+  is still the suite, as for the suite's other movements. So does a title
+  with only the movement's words: "Symphony no. 4 in B-flat major, op. 60:
+  I. Adagio", part of "…: I. Adagio – Allegro vivace", gets the `movement`
+  "Adagio". `work_hierarchy` still only describes the works MusicBrainz
+  links, so its `excerpt` is `null` there, as the title names no section of
+  the movement taken as a work of its own.
 - Otherwise, if the recording has no work relationships, the movement tags
   and `work_hierarchy` are deleted so stale values don't linger in files.
 - When a performed work credits no one for its music on MusicBrainz, no
@@ -393,7 +468,10 @@ A JSON object. Track 4 above:
     then it's the section the title names, without the work's title but
     with any number the title gives it ("II. Grandioso – Recitativo"), or
     `null` when the title names only the work (see above). Either way,
-    without a dash at the end.
+    without a dash at the end. It describes the works MusicBrainz links, so
+    for a movement linked to a work of its own, whose `work` and
+    `movement` are read from titles (see above), the `excerpt` "Coda" is
+    the `movement` "Prélude: Coda".
 - Each **path node**:
   - `id`: MusicBrainz work ID.
   - `title`: the full MusicBrainz title.

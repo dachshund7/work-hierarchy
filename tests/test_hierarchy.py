@@ -236,6 +236,36 @@ def tag(metadata, in_track, works, title=None):
         ("Op. 10 No. 3: Etude", "Op. 10", 3, ("Op. 10 No. 3: Etude", None)),
         # A period after the parent's last word still is.
         ("Die Zauberflöte. Ouvertüre", "Die Zauberflöte, K. 620", 1, ("Ouvertüre", None)),
+        # The parent's number alone, before the part's own, quotes the parent
+        ("Requiem: I. III. Sequentia", "Requiem, op. 89, B. 165: I. oddíl", 3, ("Sequentia", 3)),
+        (
+            "St Matthew Passion: I. 5. Chorale",
+            "St Matthew Passion, BWV 244: Part I",
+            5,
+            ("Chorale", 5),
+        ),
+        # but a dash or slash between numbers is a range or list, not the parent's
+        (
+            "Requiem: I. – II. Dies irae",
+            "Requiem, op. 89, B. 165: I. oddíl",
+            2,
+            ("I. – II. Dies irae", None),
+        ),
+        (
+            "Requiem: I. / II. Dies irae",
+            "Requiem, op. 89, B. 165: I. oddíl",
+            2,
+            ("I. / II. Dies irae", None),
+        ),
+        # A hyphen inside a word joins it: it isn't the end of the prefix,
+        ("Goldberg-Variationen: Aria", "Goldberg-Variationen, BWV 988", 1, ("Aria", None)),
+        # nor is the rest of the word the start of the part's name
+        (
+            "Symphony no. 4 in B-dur: I. Adagio",
+            "Symphony no. 4 in B-flat major, op. 60",
+            1,
+            ("Symphony no. 4 in B-dur: I. Adagio", None),
+        ),
     ],
 )
 def test_display_name(title, parent, position, expected):
@@ -857,10 +887,21 @@ OUVERTURE = work(
 )
 
 
-def fireworks_movement(title, attributes=("partial",)):
+def tagged(node, title, works=None, attributes=("partial",)):
+    """The tags of a track of one work, by default part of it, with the given title."""
     metadata = FakeMetadata()
-    tag(metadata, performed(OUVERTURE, attributes=attributes), {"hwv351": FIREWORKS}, title)
-    return metadata["movement"], json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"]
+    tag(metadata, performed(node, attributes=attributes), works or {}, title)
+    return metadata
+
+
+def first_excerpt(metadata):
+    """The excerpt of the first segment in the work_hierarchy JSON."""
+    return json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"]
+
+
+def fireworks_movement(title, attributes=("partial",)):
+    metadata = tagged(OUVERTURE, title, {"hwv351": FIREWORKS}, attributes)
+    return metadata["movement"], first_excerpt(metadata)
 
 
 @pytest.mark.parametrize(
@@ -878,6 +919,9 @@ def fireworks_movement(title, attributes=("partial",)):
         # Titled in another language
         ("Feuerwerksmusik: Ouvertüre (Teil 1)", "Ouvertüre (Teil 1)"),
         ("Feuerwerksmusik - Ouvertüre (Teil 1)", "Ouvertüre (Teil 1)"),
+        # The work's words in another order, at the start or after the composer
+        ("Royal Fireworks Music - Overture - Adagio", "Overture - Adagio"),
+        ("Handel: Royal Fireworks Music - Overture - Adagio", "Overture - Adagio"),
     ],
 )
 def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
@@ -892,10 +936,47 @@ def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
         "Ouverture",
         "Music for the Royal Fireworks, HWV 351",
         "Music for the Royal Fireworks: ",
+        # The work's title after the separator, with something in brackets
+        "Handel: Music for the Royal Fireworks (excerpt)",
+        "Handel: Royal Fireworks Music (excerpt)",
+        # A dash after a bracket, which adds the performer to it
+        "Music for the Royal Fireworks (excerpt) - Handel",
+        "Handel: Music for the Royal Fireworks (excerpt) - Handel",
+        # Another work after a "/" or ";"
+        "Music for the Royal Fireworks / Water Music",
+        "Music for the Royal Fireworks; Water Music",
+        # Only brackets after the separator, after the work's title or not
+        "Music for the Royal Fireworks: (Adagio)",
+        "Handel - (excerpt)",
     ],
 )
 def test_titles_naming_no_part_of_the_movement(title):
     assert fireworks_movement(title) == ("Ouverture", None)
+
+
+def test_shortened_work_title_names_no_part_of_a_movement():
+    # A shortened form of the parent's title (in another word order or not)
+    # leaves the movement its own name, rather than naming it "op. 77"
+    concerto = work("c", "Concerto for Violin in D major, op. 77")
+    allegro = work(
+        "m",
+        "Concerto for Violin in D major, op. 77: I. Allegro non troppo",
+        parents=[link("c", concerto.title, 1)],
+    )
+    for title in ("Violin Concerto, op. 77", "Concerto for Violin, op. 77"):
+        metadata = tagged(allegro, title, {"c": concerto})
+        assert metadata["movement"] == "Allegro non troppo"
+        assert first_excerpt(metadata) is None
+
+
+def test_part_of_a_movement_keeps_its_title_when_work_title_word_appears_in_it():
+    # "I" in "Act I. Prologue" is a single word of "I Pagliacci", not a
+    # quote of the opera's title
+    opera = work("p", "I Pagliacci")
+    prologo = work("m", "I Pagliacci: Prologo", parents=[link("p", opera.title, 1)])
+    metadata = tagged(prologo, "Pagliacci: Act I. Prologue", {"p": opera})
+    assert metadata["movement"] == "Act I. Prologue"
+    assert first_excerpt(metadata) == "Act I. Prologue"
 
 
 def test_tracks_of_several_works_are_not_named_after_the_recording():
@@ -963,16 +1044,14 @@ def test_section_of_a_work_without_parts_is_named_after_the_recording(number, se
     assert (metadata["movement"], metadata["showmovement"]) == (section, "1")
     # MusicBrainz numbers no sections, and the title's number stays in the name
     assert {"movementnumber", "movementtotal"} <= metadata.deleted
-    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] == section
+    assert first_excerpt(metadata) == section
 
 
 SONATA = work("s178", "Sonata for Piano in B minor, S. 178")
 
 
 def sonata_section(title, attributes=("partial",)):
-    metadata = FakeMetadata()
-    tag(metadata, performed(SONATA, attributes=attributes), {}, title)
-    return metadata.get("movement")
+    return tagged(SONATA, title, attributes=attributes).get("movement")
 
 
 @pytest.mark.parametrize(
@@ -983,6 +1062,27 @@ def sonata_section(title, attributes=("partial",)):
         # Titled in another language
         ("Klaviersonate h-Moll - Andante sostenuto", "Andante sostenuto"),
         ("Klaviersonate (Liszt): Andante sostenuto", "Andante sostenuto"),
+        # After the composer
+        ("Liszt: Sonata for Piano in B minor, S. 178: Andante sostenuto", "Andante sostenuto"),
+        ("Liszt: Sonata for Piano in B minor - Andante sostenuto", "Andante sostenuto"),
+        ("Liszt: Sonata for Piano in B minor (1853): Andante sostenuto", "Andante sostenuto"),
+        ("Liszt: Piano Sonata in B minor (1853): Andante sostenuto", "Andante sostenuto"),
+        # A dash before a colon, as more often the composer's than the work's
+        ("Liszt - Klaviersonate h-Moll: Andante sostenuto", "Andante sostenuto"),
+        # After a comma
+        (
+            "Sonata in B Minor, Part 1: Lento assai - allegro energico",
+            "Part 1: Lento assai - allegro energico",
+        ),
+        # The work's words in another order: the comma ends its title, not
+        # the dash, which joins two tempos of the section
+        (
+            "Piano Sonata in B minor S 178, Andante sostenuto - Quasi Adagio",
+            "Andante sostenuto - Quasi Adagio",
+        ),
+        ("Liszt: Piano Sonata in B minor: Andante sostenuto", "Andante sostenuto"),
+        # A number of the work's before the dash, after "op." or "Nr."
+        ("Sonate op. 1. Andante - Allegro", "Allegro"),
         # The dash of a section running on into the next track, in any form
         ("Sonata: Lento assai -", "Lento assai"),
         ("Sonata: Lento assai —", "Lento assai"),
@@ -990,25 +1090,126 @@ def sonata_section(title, attributes=("partial",)):
         ("Sonata for Piano in B minor, S. 178", None),
         ("Sonata for Piano in B minor, S. 178 –", None),
         ("Klaviersonate", None),
+        # A part number before the first dash, which may start the section,
+        # the dash joining two of its tempos, or not
+        ("Sonate en Si Mineur 1. Lento Assai - Allegro energico", None),
+        ("Sonate h-Moll, Konzert am 15. Mai - Andante", None),
     ],
 )
 def test_sections_named_by_titles(title, section):
     assert sonata_section(title) == section
 
 
-def test_separators_in_brackets_name_no_part_of_a_movement():
+@pytest.mark.parametrize(
+    ("work_title", "section"),
+    [
+        ("Introduction and Allegro", "Introduction"),
+        ("Introduction and Allegro", "Allegro"),
+        ("Variations on a Theme by Haydn, op. 56a", "Theme"),
+    ],
+)
+def test_sections_after_the_whole_title_may_repeat_its_words(work_title, section):
+    # Not words of the work's title the recording's title left out, as it
+    # quotes it all before them
+    metadata = tagged(work("w", work_title), f"{work_title}: {section}")
+    assert metadata["movement"] == section
+
+
+@pytest.mark.parametrize(
+    ("work_title", "title", "section"),
+    [
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28: Epilog",
+            "Epilog",
+        ),
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28:Epilog",
+            "Epilog",
+        ),
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28\u2013Epilog",
+            "Epilog",
+        ),
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: II. Tills Streiche",
+            "II. Tills Streiche",
+        ),
+        # After a shortened form of the work's title
+        ("Sinfonie Nr. 7 C-Dur", "Sinfonie Nr. 7, op. 105: Adagio", "Adagio"),
+        # The section's own number, though the numbers have it too
+        (
+            "Piano Sonata no. 1 in F minor",
+            "Piano Sonata no. 1 in F minor, op. 2 no. 1: 1. Allegro",
+            "1. Allegro",
+        ),
+        (
+            "Piano Sonata no. 1 in F minor",
+            "Piano Sonata no. 1, op. 2 no. 1: 2. Adagio",
+            "2. Adagio",
+        ),
+    ],
+)
+def test_catalogue_numbers_the_title_lacks_are_the_works_not_the_sections(
+    work_title, title, section
+):
+    # MusicBrainz's title has no "op. 28", so it isn't quoted with the title
+    assert tagged(work("w", work_title), title)["movement"] == section
+
+
+def test_hyphen_inside_a_word_is_no_separator_before_a_section():
+    # "B-dur" for "B-flat major", which MusicBrainz writes with the hyphen U+2010:
+    # the section follows the colon, not the hyphen
+    fugue = work("w", "Große Fuge for String Quartet in B\u2010flat major, op. 133")
+    metadata = tagged(fugue, "Große Fuge B-dur, Op. 133: b. Meno mosso e moderato")
+    assert metadata["movement"] == "b. Meno mosso e moderato"
+
+
+@pytest.mark.parametrize(
+    ("work_title", "title", "section"),
+    [
+        # A word of the work's title inside brackets doesn't quote the work
+        (
+            "Piano Concerto no. 1 in B-flat minor, op. 23",
+            "Klavierkonzert Nr. 1: I. Allegro (Piano, Orchestra)",
+            "I. Allegro (Piano, Orchestra)",
+        ),
+        # Nor does a single word of a longer work's title
+        (
+            "Prelude and Fugue in C major, BWV 846",
+            "Wohltemperiertes Klavier: I. Prelude - part 1",
+            "I. Prelude - part 1",
+        ),
+        (
+            "Prelude and Fugue in C major, BWV 846",
+            "Wohltemperiertes Klavier: I. Prelude (Part 1)",
+            "I. Prelude (Part 1)",
+        ),
+    ],
+)
+def test_sections_in_another_language_keep_words_shared_with_the_work_title(
+    work_title, title, section
+):
+    assert tagged(work("w", work_title), title)["movement"] == section
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Suite (live, 1961: Proms)",
+        # Around the work's title, after other words or not
+        "(Suite: Allegro)",
+        "Handel - (Suite: Allegro)",
+    ],
+)
+def test_separators_in_brackets_name_no_part_of_a_movement(title):
     suite = work("s", "Suite")
     overture = work("o", "Suite: I. Ouverture", parents=[link("s", "Suite", 1)])
-    metadata = FakeMetadata()
-
-    tag(
-        metadata,
-        performed(overture, attributes=["partial"]),
-        {"s": suite},
-        "Suite (live, 1961: Proms)",
-    )
-
-    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+    metadata = tagged(overture, title, {"s": suite})
+    assert first_excerpt(metadata) is None
     assert metadata["movement"] == "Ouverture"
 
 
@@ -1018,9 +1219,18 @@ def test_separators_in_brackets_name_no_part_of_a_movement():
         # A shortened form of the work's title
         ("Sinfonie Nr. 7 C-Dur, op. 105", "Sinfonie Nr. 7 C-Dur"),
         ("Symphony no. 7 in C major, op. 105", "Symphony no. 7, op. 105"),
+        # and the words it left out, after its last one
+        ("Symphony no. 7 in C major, op. 105", "Symphony No. 7, Op. 105 - C major"),
+        ("Symphony no. 7 in C major, op. 105", "Symphony No. 7, op. 105, in C major"),
+        ("Piano Sonata in E-flat major, Hob. XVI:52", "Piano Sonata, Hob. XVI:52 - E-flat major"),
         ("Sonata for Piano in B minor, S. 178", "Sonata for Piano, S. 178"),
-        # A catalogue number the work's title lacks
+        # A catalogue number the work's title lacks, however it's written
         ("Boléro", "Boléro, M. 81"),
+        ("Boléro", "Boléro, M81"),
+        ("Piano Sonata no. 3 in C major", "Piano Sonata no. 3 in C major, op. 2/3"),
+        # and its number in a set, in any language
+        ("Klaviersonate Nr. 3 C-Dur", "Klaviersonate Nr. 3 C-Dur, op. 2 Nr. 3"),
+        ("Sonate pour piano en ut majeur", "Sonate pour piano en ut majeur, op. 2 n° 3"),
         # The work after the separator, not before it
         ("Sonata for Piano in B minor, S. 178", "Liszt: Piano Sonata in B minor"),
         ("Yesterday", "Medley: Yesterday / Hey Jude"),
@@ -1030,31 +1240,153 @@ def test_separators_in_brackets_name_no_part_of_a_movement():
             "Sonata for Piano in B minor, S. 178",
             "Sonata for Piano in B minor, S. 178 (live, 1961: Carnegie Hall)",
         ),
+        # or around the work's title, after other words or not
+        ("Yesterday", "(Yesterday: Live at Shea Stadium)"),
+        ("Yesterday", "Beatles - (Yesterday: Live at Shea Stadium)"),
+        ("Yesterday", "Beatles: [Yesterday - live]"),
+        # or after words of the work's title in brackets
+        ("Piano Sonata, op. 1", "Piano Sonata (op. 1 - live)"),
+        ("Sonata for Piano in B minor, S. 178", "Sonata for Piano (S. 178 - Carnegie Hall)"),
+        # The work after the separator, with something in brackets
+        ("Bohemian Rhapsody", "Opening: Bohemian Rhapsody (stage intro)"),
+        ("Bohemian Rhapsody", "Marvin’s SFX - “Bohemian Rhapsody” (sample)"),
+        ("Boléro", "Ten - Bolero (short version)"),
+        ("Sonata for Piano in B minor, S. 178", "Liszt: Piano Sonata in B minor (excerpt)"),
+        # A dash after a bracket, which adds the performer or the version
+        ("Boléro", "Boléro (excerpt) - Maurice Ravel"),
+        ("Boléro", "Ravel: Boléro (excerpt) - Maurice Ravel"),
+        ("Yesterday", "Yesterday (Live) - 2009 Remaster"),
+        ("Yesterday", "Yesterday {Live} - 2009 Remaster"),
+        ("Yesterday", "Beatles: Yesterday (Live) - 2009 Remaster"),
+        ("Boléro", "Boléro, M. 81 (live) - 2009 Remaster"),
+        # A number before a dash: a track's, a composer's initial or a book's
+        ("Bohemian Rhapsody", "Track 1. Bohemian Rhapsody - 2011 Remaster"),
+        ("Symphony no. 3", "Charles V. Stanford - Symphony no. 3"),
+        ("Prelude and Fugue in C major, BWV 846", "Wohltemperiertes Klavier I. Präludium - Fuge"),
+        # Only brackets after a catalogue number the work's title lacks
+        ("Boléro", "Boléro, M. 81 (excerpt)"),
+        ("Boléro", "Boléro, M. 81 [Excerpt]"),
+        # or after a separator, after the work's title or not
+        ("Yesterday", "Yesterday: (live)"),
+        ("Yesterday", "Beatles - (live)"),
+        ("Yesterday", "Beatles - [Live at Shea Stadium]"),
+        # A hyphen inside a word, which is no separator
+        (
+            "Prélude à l’après\u2010midi d’un faune, L. 86, CD 87",
+            "Prélude à l'après-midi d'un faune (extrait)",
+        ),
+        ("Siegfried Idyll, WWV 103", "Siegfried-Idyll (Exc.)"),
+        ("Boléro", "Bolero-Kurzfassung"),
     ],
 )
 def test_titles_naming_only_the_work_name_no_section(work_title, title):
-    whole = work("w", work_title)
-    metadata = FakeMetadata()
-    tag(metadata, performed(whole, attributes=["partial"]), {}, title)
+    metadata = tagged(work("w", work_title), title)
     assert "movement" in metadata.deleted
-    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+    assert first_excerpt(metadata) is None
+
+
+@pytest.mark.parametrize(
+    ("work_title", "title"),
+    [
+        # Another song after the work, not a section of it
+        ("Yesterday", "Yesterday / Michelle"),
+        ("Whole Lotta Love", "Whole Lotta Love/Ramble On"),
+        ("Yesterday", "Yesterday; Hey Jude"),
+        # after a catalogue number the work's title lacks too
+        ("Boléro", "Boléro, M. 81 / La Valse"),
+        ("Boléro", "Boléro, M. 81/La Valse"),
+        ("Boléro", "Boléro, M. 81; La Valse"),
+        # The work among the songs after the separator
+        ("Yesterday", "Medley: Yesterday (live) / Hey Jude"),
+        ("Hey Jude", "Medley: Yesterday / Hey Jude"),
+        ("Hey Jude", "Medley: Yesterday / Hey Jude (live)"),
+        ("Hey Jude", "Medley: Yesterday / Hey Jude / Let It Be"),
+        # The work's title after the composer and a word that isn't the work's
+        ("Suite no. 1 in G major, BWV 1007", "Bach: Cello Suite no. 1 - Prelude"),
+    ],
+)
+def test_titles_naming_more_than_the_work_and_a_section_name_no_section(work_title, title):
+    metadata = tagged(work("w", work_title), title)
+    assert "movement" in metadata.deleted
+    assert first_excerpt(metadata) is None
+
+
+@pytest.mark.parametrize("title", ["? (live)", "Prelude (part 1)"])
+def test_nothing_quotes_a_title_without_a_word(title):
+    # A song titled "?" has no word for a recording's title to quote, as
+    # the work or as the parent of a movement
+    assert first_excerpt(tagged(work("w", "?"), title)) is None
+    prelude = work("m", "?: I. Prelude", parents=[link("w", "?", 1)])
+    assert first_excerpt(tagged(prelude, title, {"w": work("w", "?")})) is None
 
 
 def test_title_of_a_work_with_a_colon_names_no_section():
     # A movement linked to a work of its own, which isn't part of the suite
     prelude = work("p", "Suite no. 1 in G major, BWV 1007: I. Prélude")
-    metadata = FakeMetadata()
-
-    tag(
-        metadata,
-        performed(prelude, attributes=["partial"]),
-        {},
-        "Suite No. 1 in G major, BWV 1007: I. Prélude –",
-    )
-
-    assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
+    metadata = tagged(prelude, "Suite No. 1 in G major, BWV 1007: I. Prélude –")
+    assert first_excerpt(metadata) is None
     # Read from the work's title instead (see title_tags)
     assert metadata["movement"] == "Prélude"
+
+
+@pytest.mark.parametrize(
+    ("title", "movement"),
+    [
+        ("Suite no. 1 in G major, BWV 1007: I. Prélude: Coda", "Prélude: Coda"),
+        ("Suite no. 1 in G major, BWV 1007: I. Prélude (Part 1)", "Prélude (Part 1)"),
+        # A title naming only the movement
+        ("Suite no. 1 in G major, BWV 1007: I. Prélude –", "Prélude"),
+        # After the composer
+        ("Bach: Suite no. 1 in G major, BWV 1007: I. Prélude: Coda", "Prélude: Coda"),
+        # Titled in another language
+        ("Cellosuite Nr. 1: Prélude (Teil 1)", "Prélude (Teil 1)"),
+        # The suite's title further on, after the composer and "Cello": the
+        # movement isn't named after the rest of the title
+        ("Bach: Cello Suite no. 1 - Prelude - part 1", "Prélude"),
+    ],
+)
+def test_part_of_a_movement_read_from_titles_is_named_as_if_linked(title, movement):
+    # The prelude, linked to a work of its own, is tagged as it would be if
+    # MusicBrainz linked it to the suite, keeping the work the suite's
+    # other movements have
+    suite = "Suite no. 1 in G major, BWV 1007"
+    unlinked, linked = first_movement_tags(suite, f"{suite}: I. Prélude", title)
+    assert unlinked == linked == ([suite], movement, "1")
+
+
+@pytest.mark.parametrize(
+    ("title", "movement"),
+    [
+        ("Symphony no. 4 in B-flat major, op. 60: I. Adagio", "Adagio"),
+        ("Symphony no. 4 in B-flat major, op. 60: I. Allegro vivace –", "Allegro vivace"),
+    ],
+)
+def test_part_of_a_movement_read_from_titles_may_repeat_its_words(title, movement):
+    # The first movement, split into its introduction and the Allegro.
+    # Neither track's title has a word the movement's lacks, so neither
+    # names a section of the movement as a work of its own (see _section),
+    # but each names a part of it, as a movement of the symphony.
+    symphony = "Symphony no. 4 in B-flat major, op. 60"
+    first = f"{symphony}: I. Adagio – Allegro vivace"
+    unlinked, linked = first_movement_tags(symphony, first, title)
+    assert unlinked == linked == ([symphony], movement, "1")
+
+
+def first_movement_tags(work_title, movement_title, title):
+    """The work and movement tags of a track of part of a work's first movement.
+
+    Twice: with the movement linked to a work of its own, and linked to
+    the work as its first part.
+    """
+
+    def tags(movement, works):
+        metadata = tagged(movement, title, works)
+        return metadata["work"], metadata["movement"], metadata["movementnumber"]
+
+    parent = {"w": work("w", work_title)}
+    unlinked = tags(work("m", movement_title), {})
+    linked = tags(work("m", movement_title, parents=[link("w", work_title, 1)]), parent)
+    return unlinked, linked
 
 
 def test_whole_works_have_no_section():
