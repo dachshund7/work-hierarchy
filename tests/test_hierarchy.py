@@ -4,7 +4,7 @@ import dataclasses
 import json
 
 import pytest
-from support import WORKS, load_fixture, load_work, recording
+from support import WORKS, FakeMetadata, load_fixture, load_work, recording
 
 from hierarchy import (
     JSON_TAG,
@@ -70,23 +70,6 @@ def link(work_id, title, position=None, attributes=()):
 
 def performed(*works, attributes=()):
     return [Performance(w, tuple(attributes)) for w in works]
-
-
-class FakeMetadata(dict):
-    def __init__(self):
-        super().__init__()
-        self.deleted = set()
-
-    def __setitem__(self, name, values):
-        self.deleted.discard(name)
-        super().__setitem__(name, values)
-
-    def getall(self, name):
-        return list(self.get(name, []))
-
-    def delete(self, name):
-        self.pop(name, None)
-        self.deleted.add(name)
 
 
 def tag(metadata, in_track, works, title=None):

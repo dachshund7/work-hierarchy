@@ -603,6 +603,9 @@ The repository is the plugin: Picard installs it by cloning it, and loads
   web service faked.
 - `tests/test_install.py`: the working tree installing from git through
   Picard's plugin manager.
+- `tests/test_real_titles.py`: the sections read from the titles of every
+  recording of part of a few works, against the sections a reader says
+  they name (`tests/real_titles.py`).
 - `conftest.py`: stops pytest importing the top-level `__init__.py`, which
   only works inside Picard.
 - `scripts/fetch_fixtures.py`: re-downloads the test fixtures in

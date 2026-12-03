@@ -44,6 +44,9 @@ allowed-confusables = ["–", "’"]
 [tool.ruff.lint.per-file-ignores]
 # Picard loads a plugin from its package's __init__.py.
 "__init__.py" = ["non-empty-init-module"]
+# Titles of real recordings, quoted however long, and with whatever
+# hyphens and dashes MusicBrainz's editors typed.
+"tests/real_titles.py" = ["line-too-long", "ambiguous-unicode-character-string"]
 
 [tool.ty.environment]
 python-version = "3.10"

@@ -32,6 +32,25 @@ def load_work(work_id: str) -> dict:
     return json.loads((WORKS / f"{work_id}.json").read_text(encoding="utf-8"))
 
 
+class FakeMetadata(dict):
+    """Picard's Metadata as the plugin's hierarchy.py uses it, recording what it deletes."""
+
+    def __init__(self):
+        super().__init__()
+        self.deleted = set()
+
+    def __setitem__(self, name, values):
+        self.deleted.discard(name)
+        super().__setitem__(name, values)
+
+    def getall(self, name):
+        return list(self.get(name, []))
+
+    def delete(self, name):
+        self.pop(name, None)
+        self.deleted.add(name)
+
+
 def read_manifest() -> PluginManifest:
     with (ROOT / "MANIFEST.toml").open("rb") as manifest_file:
         return PluginManifest("work_hierarchy", manifest_file)

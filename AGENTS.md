@@ -19,6 +19,7 @@ uv sync                                  # Python 3.14 dev env, with Picard 3.0.
 uv run pytest                            # whole suite, a few seconds
 uv run pytest tests/test_hierarchy.py::test_display_name
 uv run pytest -k soundtrack
+uv run pytest tests/test_real_titles.py -s  # how many real titles' sections are right
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
 uv run scripts/fetch_fixtures.py         # re-download fixtures from MusicBrainz (network)
@@ -93,7 +94,16 @@ timeout, which rate-limited lookups for a box set can exceed. When the pinned
 ## Tests
 
 - `tests/test_hierarchy.py`: the logic, against real MusicBrainz JSON and
-  hand-built works (helpers `work()`, `link()`, `performed()`, `FakeMetadata`).
+  hand-built works (helpers `work()`, `link()`, `performed()`, and
+  `FakeMetadata` from `support`).
+- `tests/test_real_titles.py`: the sections read from every title of every
+  partial recording of a few works with no parts, Liszt's Piano Sonata in B
+  minor, S. 178, and Sibelius's 7th, saved in `tests/fixtures/titles/`.
+  `tests/real_titles.py` says which section each title names, judged by a
+  reader rather than by the rules, and lists in `NOW` the titles the plugin
+  reads wrongly today, with what it gives. A change to how titles are read
+  fails it with the real titles the change fixes and breaks: update `NOW`
+  to record them.
 - `tests/test_plugin.py`: the plugin, loaded by Picard's own plugin classes
   and running inside Picard 3's real album and track loading. Only the
   application object and the web service are faked. Lookups queue on
@@ -113,7 +123,14 @@ To cover a new case, add the release to `RELEASES` or the work ID to `WORKS` in
 `scripts/fetch_fixtures.py` and run it, rather than writing JSON by hand. It
 downloads every fixture again, so check the diff for MusicBrainz edits that
 change existing results. Fixtures are saved without aliases, so tests of
-aliases build their work nodes inline.
+aliases build their work nodes inline. A work ID in `TITLE_WORKS` saves the
+titles of the work's partial recordings too, each of which then needs its
+section in `tests/real_titles.py`.
+
+Reading sections from titles is guesswork from their shape, and each rule
+written for a made-up title has tended to break real ones. Check a change
+to it against `tests/test_real_titles.py`, and prefer naming no section to
+naming a wrong one.
 
 ## Conventions
 
