@@ -199,7 +199,11 @@ The rules:
   who didn't. Writers are added whether the work has words or not, as
   Picard writes a work's own writers for an instrumental recording too.
   A verse that credits its own librettist or lyricist takes the song's
-  writer as a composer instead, as the writer wrote only its music.
+  writer as a composer instead, as the writer wrote only its music, and so
+  does a verse whose words a work between them credits: in a show
+  credited to its writer, a verse of a song that credits only its
+  lyricist takes the show's writer as its composer and the song's
+  lyricist as its lyricist.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
   librettists and lyricists are added to `lyricist` and `_lyricistsort`,

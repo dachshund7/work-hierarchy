@@ -872,7 +872,10 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     credited to writers, its parts take its writers instead (see
     inherited_writers): a verse of a song by its writer takes none of the
     musical's composers. A part that credits its words, to a lyricist of
-    its own, takes them as composers, as they wrote only its music.
+    its own, takes them as composers, as they wrote only its music, and so
+    does one whose words a work between them credits: a verse of a song
+    that credits only its lyricist, in a show credited to its writer, takes
+    the show's writer.
     """
     return _each_once(_inherited_credits(segment).composers for segment in segments)
 
@@ -886,8 +889,9 @@ def inherited_writers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     song's writer. The writers wrote its words too, but they're taken
     whether the work has words or not, as Picard writes writers for a
     performance marked INSTRUMENTAL_ATTRIBUTE as well. A part that credits
-    its music or its words itself takes them as lyricists or composers
-    instead, for the side it doesn't credit.
+    its music or its words itself, or whose music or words a work between
+    them credits, takes them as lyricists or composers instead, for the
+    side it doesn't credit.
     """
     return _each_once(_inherited_credits(segment).writers for segment in segments)
 
@@ -908,7 +912,8 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     A work credited to writers credits its words already. When the nearest
     ancestor is credited to writers, a part that credits no one takes them
     as writers (see inherited_writers), but a part that credits its own
-    composer takes them as lyricists, as they wrote only its words.
+    composer, or whose music a work between them credits, takes them as
+    lyricists, as they wrote only its words.
     """
     return _each_once(_inherited_credits(segment).lyricists for segment in segments)
 
@@ -926,26 +931,29 @@ def _inherited_credits(segment: Segment) -> _Credits:
     whichever the work doesn't credit itself, from the nearest ancestor
     crediting each. The writer of a song is the writer of a verse of it
     that credits no one, the lyricist of a verse that credits its own
-    composer, and the composer of one that credits its own lyricist.
+    composer, and the composer of one that credits its own lyricist. A work
+    in between counts as the verse's own credit does: the writer of a show
+    is the composer of a verse of a song that credits only its lyricist,
+    and the lyricist of one of a song that credits only its composer.
     """
     work = segment.performed
     composers: tuple[Artist, ...] = ()
     writers: tuple[Artist, ...] = ()
     lyricists: tuple[Artist, ...] = ()
-    music = None if _credits_music(work) else _nearest(segment, _credits_music)
-    if music is not None:
+    music = _nearest(segment, _credits_music)
+    words = _nearest(segment, _credits_words)
+    if music is not None and music is not work:
         composers = music.composers or ()
-        if _credits_words(work):
-            composers += music.writers or ()
-        else:
+        # Writers credit the words too, so the nearest work crediting the
+        # words is theirs, unless one nearer credits them to someone else.
+        if words is music:
             writers = music.writers or ()
-    words = (
-        None if _credits_words(work) or not _sung(segment) else _nearest(segment, _credits_words)
-    )
-    if words is not None:
-        lyricists = (words.lyricists or ()) + tuple(
-            artist for artist in words.writers or () if artist not in writers
-        )
+        else:
+            composers += music.writers or ()
+    if words is not None and words is not work and _sung(segment):
+        # Its writers too, unless it credits the music, as they were taken
+        # as writers then
+        lyricists = (words.lyricists or ()) + (() if words is music else words.writers or ())
     return _Credits(composers, writers, lyricists)
 
 
@@ -967,8 +975,11 @@ def _sung(segment: Segment) -> bool:
 
 
 def _nearest(segment: Segment, credits: Callable[[Node], bool]) -> Node | None:
-    """The performed work's nearest ancestor that ``credits`` its music or words, if any."""
-    return next((node for node in reversed(segment.path[:-1]) if credits(node)), None)
+    """The nearest work of the path that ``credits`` its music or words, if any.
+
+    The performed work itself first, then its ancestors.
+    """
+    return next((node for node in reversed(segment.path) if credits(node)), None)
 
 
 def _each_once(groups: Iterable[tuple[Artist, ...]]) -> tuple[Artist, ...]:

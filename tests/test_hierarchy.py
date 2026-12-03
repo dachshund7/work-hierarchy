@@ -1728,8 +1728,8 @@ def test_works_crediting_their_music_inherit_no_writers(credit):
 LYRICIST = Artist("l", "Lyricist")
 
 
-def inherited(verse, works):
-    segments = resolve(performed(verse), works).segments
+def inherited(verse, works, attributes=()):
+    segments = resolve(performed(verse, attributes=attributes), works).segments
     return {
         "composers": inherited_composers(segments),
         "writers": inherited_writers(segments),
@@ -1771,6 +1771,22 @@ def test_writers_write_the_words_of_a_song_crediting_only_its_composer():
         "composers": (MOZART,),
         "writers": (),
         "lyricists": (SONGWRITER,),
+    }
+
+
+@pytest.mark.parametrize(("attributes", "lyricists"), [([], (LYRICIST,)), (["instrumental"], ())])
+def test_writers_write_the_music_of_a_song_crediting_only_its_lyricist(attributes, lyricists):
+    # The song credits its words, which its verse takes, but not its music,
+    # which the show's writer wrote, so the writer isn't the verse's writer
+    # too, crediting its words twice. An instrumental verse takes the
+    # music all the same.
+    show = work("t", "Show", writers=[SONGWRITER])
+    song = work("s", "Show: Song", parents=[link("t", "Show", 1)], lyricists=[LYRICIST])
+    verse = work("v", "Show: Song: Verse", parents=[link("s", "Show: Song", 1)], languages=["eng"])
+    assert inherited(verse, {"t": show, "s": song}, attributes) == {
+        "composers": (SONGWRITER,),
+        "writers": (),
+        "lyricists": lyricists,
     }
 
 
