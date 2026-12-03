@@ -11,6 +11,7 @@ from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
 from PyQt6 import QtNetwork
 from support import load_fixture, load_work, start_album_load
+from support import recording as fixture_recording
 
 BWV_831 = "13c7fae5-83ee-4a34-be2f-efbf7a0e6639"
 ZAUBERFLOETE = "e208c5f5-5d37-3dfc-ac0b-999f207c9e46"
@@ -50,7 +51,7 @@ def enable_script(settings, script):
 
 def zauberfloete_recording():
     """The recording of track 1/2, "Akt I: No. 1 Introduktion", a fresh copy each call."""
-    return load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    return fixture_recording("zauberfloete", 1, 2)
 
 
 def load_standalone(picard_env, recording):
@@ -684,8 +685,7 @@ def test_a_work_performed_whole_is_looked_up_for_its_aliases(picard_env):
 
 def test_a_part_that_arranges_a_whole_work_is_looked_up_as_the_work(picard_env):
     web = picard_env.web
-    recording = load_fixture("bach_nostalghia")["media"][0]["tracks"][1]["recording"]
-    t, _ = load_standalone(picard_env, recording)
+    t, _ = load_standalone(picard_env, fixture_recording("bach_nostalghia", 1, 2))
     assert web.requested == [BV_B_27]
 
     web.serve()

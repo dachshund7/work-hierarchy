@@ -22,6 +22,12 @@ def load_fixture(name: str) -> dict:
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def recording(release: str, disc: int, number: int) -> dict:
+    """The recording of a fixture release's track, a fresh copy each call."""
+    medium = load_fixture(release)["media"][disc - 1]
+    return medium["tracks"][number - 1]["recording"]
+
+
 def load_work(work_id: str) -> dict:
     return json.loads((WORKS / f"{work_id}.json").read_text(encoding="utf-8"))
 
