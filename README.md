@@ -52,8 +52,8 @@ on both of these in **Options → Metadata**:
   stay as they are.
 
 The composers, writers and lyricists this plugin adds from parent works, and
-the composers in its `work_hierarchy` tag, are named the same way as the
-ones Picard writes, so they all match whichever options are on.
+the composers and arrangers in its `work_hierarchy` tag, are named the same
+way as the ones Picard writes, so they all match whichever options are on.
 
 ## Installing
 

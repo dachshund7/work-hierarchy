@@ -75,7 +75,7 @@ same track, never on other tracks.
 
 `WorkStore` is a single module-level instance. It merges concurrent requests
 for a work and caches the raw responses for 10 minutes. It keeps the raw JSON,
-not `WorkInfo`, so composers are named afresh under Picard's current
+not `WorkInfo`, so artists are named afresh under Picard's current
 translation options. It also fails pending lookups when the web service drops
 requests without calling their handlers, so an album never waits forever.
 

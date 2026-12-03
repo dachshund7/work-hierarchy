@@ -56,7 +56,7 @@ class WorkStore:
 
     Concurrent requests for the same work (albums of the same opera, say)
     are merged into one, and results are cached for a while. The cache keeps
-    the responses, and their composers are named each time they're read, so
+    the responses, and their artists are named each time they're read, so
     a change to Picard's options for translating names applies right away.
     """
 
