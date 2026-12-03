@@ -611,14 +611,6 @@ NOW = {
     "df6d181d-989e-3aa7-a1e5-63cfd6b9f048": {
         # In brackets after the work's title, which names no section, as "(live)" doesn't
         "Piano Sonata (opening)": None,
-        # Only in brackets after the separator, taken for a note of the version
-        "Piano Sonata in B minor, S. 178: [Recapitulation]": None,
-        "Piano Sonata in B minor, S178: [Recapitulation] -": None,
-        # "/" between two catalogue numbers, the second Raabe's, taken for another work
-        "Piano Sonata in B minor, S178/R21: Allegro energico": None,
-        "Piano Sonata in B minor, S178/R21: Andante sostenuto": None,
-        "Piano Sonata in B minor, S178/R21: Lento assai": None,
-        "Piano Sonata in B minor, S178/R21: Stretta quasi presto": None,
         # A dash with no space before it, which isn't read as a separator
         "Sonate H-Moll 1- Lento Assai": None,
         # A number before the first dash, which may start the section or not
@@ -626,11 +618,12 @@ NOW = {
     },
     # Sibelius: Sinfonia nro 7 C-duuri, op. 105, titled in Finnish
     "d9d35627-5442-4bff-8a29-b1b67a3ab021": {
-        # A title in another language, read only at ": " or " - ", not at "; "
-        "Symphony No. 7 in C major Op. 105; Adagio - Un pochettino meno adagio -": "Un pochettino meno adagio",
+        # A title in another language, read only at ": " or " - ", not at "; ",
+        # and not at a dash after it, which may join two tempos of the section
+        "Symphony No. 7 in C major Op. 105; Adagio - Un pochettino meno adagio -": None,
         "Symphony No. 7 in C major Op. 105; Allegro molto moderato -": None,
-        "Symphony No. 7 in C major Op. 105; Vivace - Presto - Adagio - Largamente molto - Affettuoso": "Presto - Adagio - Largamente molto - Affettuoso",
-        "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -": "Adagio",
+        "Symphony No. 7 in C major Op. 105; Vivace - Presto - Adagio - Largamente molto - Affettuoso": None,
+        "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -": None,
         # A title in another language, read only at ": " or " - ", not at ". "
         "Symphony no. 7 in C major, op. 105. I. Adagio (1960)": None,
         "Symphony no. 7 in C major, op. 105. II. Un pochettino meno adagio – Vivacissimo – Adagio (1960)": None,

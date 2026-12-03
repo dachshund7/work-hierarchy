@@ -761,6 +761,10 @@ def test_numbers_that_movements_repeat_do_not_make_them_works():
         ("12 sonate da camera, op. 2", ["op 2"]),
         ("Fantasia in A major, TWV 40:18", ["twv 40:18"]),
         ("Sonata in E-flat major, Hob. XVI:52", ["hob xvi:52"]),
+        # A key's letters, or another catalogue's, after the separator
+        ("Concerto in D major, TWV 51:D7", ["twv 51:d7"]),
+        ("Sonata in G major, Hob. XVI:G1", ["hob xvi:g1"]),
+        ("Piano Sonata in B minor, S178/R21", ["s 178/r21"]),
         ("Piano Sonata no. 11 in A major, K. 331", ["k 331"]),
         ("4 Impromptus, op. 90, D. 899", ["op 90", "d 899"]),
         # The name of the movement after the colon isn't a number in the set
@@ -905,6 +909,8 @@ def fireworks_movement(title, attributes=("partial",)):
         # The work's words in another order, at the start or after the composer
         ("Royal Fireworks Music - Overture - Adagio", "Overture - Adagio"),
         ("Handel: Royal Fireworks Music - Overture - Adagio", "Overture - Adagio"),
+        # Only in brackets after the work's title and the separator
+        ("Music for the Royal Fireworks: (Adagio)", "(Adagio)"),
     ],
 )
 def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
@@ -928,8 +934,8 @@ def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
         # Another work after a "/" or ";"
         "Music for the Royal Fireworks / Water Music",
         "Music for the Royal Fireworks; Water Music",
-        # Only brackets after the separator, after the work's title or not
-        "Music for the Royal Fireworks: (Adagio)",
+        # Only brackets after a separator that only a guess takes for the
+        # end of the work's title
         "Handel - (excerpt)",
     ],
 )
@@ -1052,6 +1058,12 @@ def sonata_section(title, attributes=("partial",)):
         ("Liszt: Piano Sonata in B minor (1853): Andante sostenuto", "Andante sostenuto"),
         # A dash before a colon, as more often the composer's than the work's
         ("Liszt - Klaviersonate h-Moll: Andante sostenuto", "Andante sostenuto"),
+        # Only in brackets after the work's title and the separator
+        ("Piano Sonata in B minor, S. 178: [Recapitulation]", "[Recapitulation]"),
+        # Searle's and Raabe's catalogue numbers, joined by a "/", which is
+        # no list before a colon or a dash
+        ("Piano Sonata in B minor, S178/R21: Lento assai", "Lento assai"),
+        ("Klaviersonate h-Moll, S178/R21 - Lento assai", "Lento assai"),
         # After a comma
         (
             "Sonata in B Minor, Part 1: Lento assai - allegro energico",
@@ -1249,8 +1261,8 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         # Only brackets after a catalogue number the work's title lacks
         ("Boléro", "Boléro, M. 81 (excerpt)"),
         ("Boléro", "Boléro, M. 81 [Excerpt]"),
-        # or after a separator, after the work's title or not
-        ("Yesterday", "Yesterday: (live)"),
+        # or after a separator that only a guess takes for the end of the
+        # work's title
         ("Yesterday", "Beatles - (live)"),
         ("Yesterday", "Beatles - [Live at Shea Stadium]"),
         # A hyphen inside a word, which is no separator
@@ -1286,6 +1298,13 @@ def test_titles_naming_only_the_work_name_no_section(work_title, title):
         ("Hey Jude", "Medley: Yesterday / Hey Jude / Let It Be"),
         # The work's title after the composer and a word that isn't the work's
         ("Suite no. 1 in G major, BWV 1007", "Bach: Cello Suite no. 1 - Prelude"),
+        # A ";" or "/" before the dash: what follows it may be the start of
+        # the section, the dash joining two of its tempos, or another work
+        (
+            "Sinfonia nro 7 C-duuri, op. 105",
+            "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -",
+        ),
+        ("Michelle", "Yesterday / Michelle - Live"),
     ],
 )
 def test_titles_naming_more_than_the_work_and_a_section_name_no_section(work_title, title):

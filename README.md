@@ -105,6 +105,8 @@ The rules:
   is the work: each Prelude and Fugue of *The Well-Tempered Clavier* (BWV 846
   and on), each sonata of a set like *12 sonate da camera, op. 2* (op. 2 no.
   4). Acts and books have no catalogue numbers, so an opera stays the work.
+  A catalogue number can have letters after its separator, a key's as in
+  "TWV 51:D7" or "Hob. XVI:G1".
   A track of a whole such part, a Prelude and Fugue in one track, has no
   movement tags. Movements often repeat their work's number, or give it
   another one, so the performed work only counts when it has parts, or when
@@ -181,7 +183,10 @@ The rules:
   "Introduction and Allegro: Allegro" gets the `movement` "Allegro".
   A catalogue number MusicBrainz's title lacks is the work's before a section
   too: "Till Eulenspiegels lustige Streiche, op. 28: Epilog" gets the
-  `movement` "Epilog", and "Boléro, M. 81 (excerpt)" none. The section's own
+  `movement` "Epilog", and "Boléro, M. 81 (excerpt)" none. Two catalogue
+  numbers joined by a "/" are read as one, as Searle's and Raabe's are in
+  "Piano Sonata in B minor, S178/R21: Lento assai", which gets "Lento
+  assai". The section's own
   number stays, though the catalogue number has it too: "Piano Sonata no. 1
   in F minor, op. 2 no. 1: 1. Allegro" gets "1. Allegro". The work after the
   ": " can be followed by a section ("Liszt: Sonata for Piano in B minor, S.
@@ -200,23 +205,32 @@ The rules:
   after a bracket, and "Sonate en Si Mineur 1. Lento Assai - Allegro
   energico", with a number before the dash: the section may start at the
   number, as it does there, or follow the dash, as in "Sonate h-Moll,
-  Konzert am 15. Mai - Andante", and the title doesn't say which.
+  Konzert am 15. Mai - Andante", and the title doesn't say which. So it is
+  with a ";" or "/" before the dash: for Sibelius's "Sinfonia nro 7
+  C-duuri, op. 105", "Symphony No. 7 in C major Op. 105; Vivacissimo -
+  Adagio -" may name "Vivacissimo - Adagio" or "Adagio", and in "Yesterday
+  / Michelle - Live", for "Michelle", the dash follows another song. A "/"
+  with no space beside it joins catalogue numbers instead, and doesn't
+  count: "Klaviersonate h-Moll, S178/R21 - Lento assai" names "Lento assai".
   Separators in brackets don't count, here or for a movement split into
   tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section,
   and nor does "Piano Sonata (op. 1 - live)" under "Piano
   Sonata, op. 1", or a title with the work's in brackets, "(Yesterday: Live
   at Shea Stadium)" or "Beatles - (Yesterday: live)". Nor does what's only in
-  brackets after a separator, as it doesn't after the work's title: it says
-  something of the track, not which part it is. "Yesterday: (live)" and
-  "Beatles - (live)" name no section, and "Music for the Royal Fireworks:
-  (Adagio)" leaves the movement its own name.
+  brackets after the separator of a title read as "<Work>: <Part>", as it
+  doesn't straight after the work's title: it says something of the track,
+  not which part it is, so "Beatles - (live)" names no section. After the
+  work's title and a separator, it does name one: "Piano Sonata in B
+  minor, S. 178: [Recapitulation]" gets the `movement` "[Recapitulation]",
+  and "Music for the Royal Fireworks: (Adagio)" names "(Adagio)".
   These rules read a title's shape, not what its words mean, so two cases
-  come out wrong. What follows a dash after the work's title is taken for
-  a section even when it's the track's version or performer:
-  "Yesterday - Remastered 2009" gets the `movement` "Remastered 2009", and
-  "Requiem, K. 626 - Live" gets "Live". And a dash after a bracket is
-  taken for one that adds to it, even when the bracket translates the
-  title: "Vltava (Die Moldau) - Allegro" names no section.
+  come out wrong. What follows the separator after the work's title is
+  taken for a section even when it's the track's version or performer, in
+  brackets or not: "Yesterday - Remastered 2009" gets the `movement`
+  "Remastered 2009", "Boléro - extrait" gets "extrait", "Requiem, K. 626 -
+  Live" gets "Live", and "Yesterday: (live)" gets "(live)". And a dash
+  after a bracket is taken for one that adds to it, even when the bracket
+  translates the title: "Vltava (Die Moldau) - Allegro" names no section.
 - When a track contains several works, their names are joined with " / ".
   Levels they share are named once ("Akt II: „Die Strahlen…” / „Heil sei
   euch…”"). `movementnumber` is the first one's.

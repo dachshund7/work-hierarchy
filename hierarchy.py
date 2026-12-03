@@ -136,6 +136,9 @@ _SEPARATORS = ":.,;/|-–—"
 #: Part 1", the dash in "Bolero - Conclusion" or the comma in "Sonata in B
 #: Minor, Part 1: Lento assai" do.
 _LIST_SEPARATORS = ("/", ";")
+#: A list separator anywhere in a title (see _without_work). A "/" with no
+#: space beside it joins catalogue numbers instead, as in "S178/R21".
+_LIST_SEPARATOR_RE = re.compile(r";|\s/|/\s")
 _LEADING_SEPARATORS_RE = re.compile(rf"^[\s{re.escape(_SEPARATORS)}]+")
 #: What can come between a parent's last word and the separator: anything
 #: but words and separators, such as the closing quotes, brackets and "!"
@@ -175,9 +178,11 @@ _WORK_NUMBER_WORDS = _NUMBER_IN_SET | _CATALOGUES
 #: The numeric part of a catalogue number ("846", "374a/359", "40:18",
 #: "825–830"), or a Roman group number for _ROMAN_CATALOGUES ("XVI:52",
 #: "VIII/17"), without accepting words joined after an unspaced separator
-#: ("28:Epilog", "28–Epilog").
-_CATALOGUE_NUM_RE = re.compile(r"^\d+[a-z]*(?:[/:.\-–]\d+[a-z]*)*$", re.IGNORECASE)
-_ROMAN_CATALOGUE_NUM_RE = re.compile(r"^[IVX]+[a-z]*(?:[/:.\-–]\d+[a-z]*)*$")
+#: ("28:Epilog", "28–Epilog"). A number after the separator can start with
+#: a few letters: a key's, as in Telemann's "TWV 51:D7" or Haydn's "Hob.
+#: XVI:G1", or another catalogue's, as Raabe's in Liszt's "S178/R21".
+_CATALOGUE_NUM_RE = re.compile(r"^\d+[a-z]*(?:[/:.\-–][a-z]{0,3}\d+[a-z]*)*$", re.IGNORECASE)
+_ROMAN_CATALOGUE_NUM_RE = re.compile(r"^[IVX]+[a-z]*(?:[/:.\-–][A-Za-z]{0,3}\d+[a-z]*)*$")
 _NAME_SEPARATORS_RE = re.compile(r"[\s,;()\[\]\"“”„]+")
 
 
@@ -1379,9 +1384,7 @@ def _excerpt(title: str, parent: str, position: int | None, name: str) -> str | 
 
     The part is given by its parent's title, its position in the parent and
     its name, as display_name gives it. None too if the title names only
-    the parent, another work after a "/" or ";", or nothing but what's in
-    brackets (see _only_brackets): "Music for the Royal Fireworks:
-    (Adagio)" leaves the movement its name, "Ouverture".
+    the parent, or another work after a "/" or ";".
     """
     excerpt, whole = _part_after_work(title, parent)
     if not excerpt:
@@ -1418,9 +1421,10 @@ def _section(title: str, work: Node) -> str | None:
 
     Wherever the work's title is, what follows it after a "/" or ";" is
     another work: "Michelle" in "Yesterday / Michelle", or "Hey Jude" in
-    "Medley: Yesterday / Hey Jude", is no section of "Yesterday". And what's
-    only in brackets names none (see _only_brackets): "Yesterday: (live)" or
-    "Beatles - (live)".
+    "Medley: Yesterday / Hey Jude", is no section of "Yesterday". What's
+    only in brackets after the separator names one, as in "Piano Sonata in B
+    minor, S. 178: [Recapitulation]", though "Yesterday: (live)" then names
+    the version "(live)".
     """
     name, whole = _part_after_work(title, work.title)
     return name if _names_a_part(name, work.name, work.title, whole) else None
@@ -1429,17 +1433,14 @@ def _section(title: str, work: Node) -> str | None:
 def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> bool:
     """Whether what a title has after a work's title (see _part_after_work) names a part of it.
 
-    It doesn't when it's empty, the name the part already has, only what's
-    in brackets (see _only_brackets), or has no word but those of the
-    work's title and catalogue numbers (see _names_only). Those words do
-    name a part after the whole of the work's title (``whole``).
+    It doesn't when it's empty, the name the part already has, or has no
+    word but those of the work's title and catalogue numbers (see
+    _names_only). Those words do name a part after the whole of the work's
+    title (``whole``). What's only in brackets names one too, as it follows
+    a separator: "[Recapitulation]" in "Piano Sonata in B minor, S. 178:
+    [Recapitulation]".
     """
-    return bool(
-        name
-        and name != own_name
-        and not _only_brackets(name)
-        and not _names_only(name, "" if whole else work_title)
-    )
+    return bool(name and name != own_name and not _names_only(name, "" if whole else work_title))
 
 
 def _part_after_work(title: str, work_title: str) -> tuple[str, bool]:
@@ -1549,9 +1550,18 @@ def _without_work(title: str, work_title: str) -> str:
       as in "Sonate en Si Mineur 1. Lento Assai - Allegro energico", or
       follow the dash, as in "Sonate h-Moll, Konzert am 15. Mai - Andante",
       where the number is a date's, and the title doesn't say which.
+    - a ";" or "/" comes before the first dash. What follows it may be the
+      start of the section, the dash joining two of its tempos, as in
+      "Symphony No. 7 in C major Op. 105; Vivacissimo - Adagio -", or
+      another work, as in "Yesterday / Michelle - Live" for "Michelle".
     - what follows the separator is the work's title, whatever it has in
       brackets (see _is_title): "Opening: Bohemian Rhapsody (stage intro)"
       or "Ten - Bolero (short version)".
+    - what follows the separator is only in brackets (see _only_brackets),
+      as in "Beatles - (live)" or "Beatles - (Yesterday: Live at Shea
+      Stadium)". With nothing but the separator to say where the work's
+      title ends, it says something of the track, not which part it is.
+      After the work's own title it does name a part (see _names_a_part).
     - the work's title only comes further on (see _has_further_on): what
       follows the separator isn't all part of the work.
     """
@@ -1566,12 +1576,16 @@ def _without_work(title: str, work_title: str) -> str:
         if i == -1:
             return ""
         before = title[:i]
-        if before.rstrip().endswith(tuple(_CLOSING_BRACKETS)) or _has_part_number(before):
+        if (
+            before.rstrip().endswith(tuple(_CLOSING_BRACKETS))
+            or _has_part_number(before)
+            or _LIST_SEPARATOR_RE.search(_outside_brackets(before))
+        ):
             return ""
         rest = title[i + len(" - ") :].strip()
     if _quoting(rest, work_title) or _starts_with_title_before_bracket(rest, work_title):
         return _without_work(rest, work_title)
-    named = _is_title(rest, work_title) or _has_further_on(rest, work_title)
+    named = _only_brackets(rest) or _is_title(rest, work_title) or _has_further_on(rest, work_title)
     return "" if named else rest
 
 
@@ -1677,9 +1691,12 @@ def _outside_brackets(text: str) -> str:
 def _only_brackets(text: str) -> bool:
     """Whether a text has no word outside brackets, as "(live)" or "[Live at Shea Stadium]".
 
-    What's in brackets after a work's title, or after a separator, says
-    something of the track, as its version or where it was recorded, not
-    which part of the work it is.
+    What's in brackets says something of the track, as its version or where
+    it was recorded, rather than which part of the work it is, straight
+    after the work's title and its catalogue numbers, "Boléro, M. 81
+    (excerpt)" (see _without_catalogue_numbers), and after a separator that
+    only a guess takes for the end of the work's title, "Beatles - (live)"
+    (see _without_work).
     """
     return not _WORD_RE.search(_outside_brackets(text))
 
