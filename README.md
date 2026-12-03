@@ -185,24 +185,26 @@ The rules:
 - Otherwise, if the recording has no work relationships, the movement tags
   and `work_hierarchy` are deleted so stale values don't linger in files.
 - When a performed work credits no one for its music on MusicBrainz, no
-  composer and no writer (MusicBrainz's credit for words and music
-  together, as many songs have), but a work above it does, the nearest
-  such work's composers are added to `composer`, `composersort` and
+  composer and no writer (MusicBrainz's credit for words and music together,
+  as many songs have), but a work above it does, the nearest such work's
+  composers are added to `composer`, `composersort` and
   `musicbrainz_composerid`, and its writers to `writer` and `_writersort`.
   They're added after any Picard set for the track's other works, the
   writers once each by name, as Picard writes no IDs for them, and they're
-  named the way Picard names the ones it sets itself (see [Composer names
-  in other scripts](#composer-names-in-other-scripts)). A song of a
-  musical, by its writer, takes none of the musical's composers, as Picard
-  writes the writer to `writer`. A verse of the song that credits no one
-  takes the song's writer, who wrote it, and not the musical's composer,
-  who didn't. Writers are added whether the work has words or not, as
-  Picard writes a work's own writers for an instrumental recording too.
-  A verse that credits its own librettist or lyricist takes the song's
-  writer as a composer instead, as the writer wrote only its music, and so
-  does a verse whose words a work between them credits: in a show
-  credited to its writer, a verse of a song that credits only its
-  lyricist takes the show's writer as its composer and the song's
+  named the way Picard names the ones it sets itself (see [Composer names in
+  other scripts](#composer-names-in-other-scripts)). A writer Picard set for
+  another work the recording is linked to isn't added again, whatever Picard
+  named it there, and that includes the song when a recording is linked to
+  both the song and a verse of it. A song of a musical, by its writer, takes
+  none of the musical's composers, as Picard writes the writer to `writer`.
+  A verse of the song that credits no one takes the song's writer, who wrote
+  it, and not the musical's composer, who didn't. Writers are added whether
+  the work has words or not, as Picard writes a work's own writers for an
+  instrumental recording too. A verse that credits its own librettist or
+  lyricist takes the song's writer as a composer instead, as the writer
+  wrote only its music, and so does a verse whose words a work between them
+  credits: in a show credited to its writer, a verse of a song that credits
+  only its lyricist takes the show's writer as its composer and the song's
   lyricist as its lyricist.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
@@ -211,14 +213,20 @@ The rules:
   verse of a song by its writer that credits its own composer takes the
   writer as its lyricist, as the writer wrote only its words. They're
   added after any Picard set, and once each by name, as Picard writes no
-  IDs for them. On one recording of Die Zauberflöte, "Die Zauberflöte: Akt
-  II. „Tamino mein! O welch Glück!” (Pamina, Tamino)" credits no one,
-  though the numbers around it credit Emanuel Schikaneder, so it takes
-  Schikaneder from "Die Zauberflöte, K. 620: Akt II". A work has words if
-  MusicBrainz gives it a language other than "[No lyrics]": the Ouvertüre
-  and "Marsch der Priester" take no lyricist, and nor does a work whose
-  language MusicBrainz doesn't give, or a recording marked "instrumental",
-  for which Picard writes no lyricists either.
+  IDs for them. A librettist Picard set for another work the recording is
+  linked to, one that credits him itself, isn't added again, though Picard
+  may name him another way there, by his alias in your language or as the
+  relationship credits him: "Modest Tchaikovsky", where the opera's lookup
+  gives "Modest Ilyich Tchaikovsky". That work is another number in the
+  track, or the opera, when a recording is linked to the opera as well as
+  to one of its numbers. On one recording of Die Zauberflöte, "Die
+  Zauberflöte: Akt II. „Tamino mein! O welch Glück!” (Pamina, Tamino)"
+  credits no one, though the numbers around it credit Emanuel Schikaneder,
+  so it takes Schikaneder from "Die Zauberflöte, K. 620: Akt II". A work has
+  words if MusicBrainz gives it a language other than "[No lyrics]": the
+  Ouvertüre and "Marsch der Priester" take no lyricist, and nor does a work
+  whose language MusicBrainz doesn't give, or a recording marked
+  "instrumental", for which Picard writes no lyricists either.
 - `recordingdate` runs from the earliest to the latest date MusicBrainz gives
   the recording's performance of its works and the sessions of its players,
   singers and conductors, and of its recording, balance and sound

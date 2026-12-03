@@ -1007,7 +1007,11 @@ def _add_artists(
 
 
 def _add_artists_by_name(
-    metadata: MetadataLike, name_tag: str, sort_tag: str, artists: Iterable[Artist]
+    metadata: MetadataLike,
+    name_tag: str,
+    sort_tag: str,
+    artists: Iterable[Artist],
+    tagged: Iterable[Artist],
 ) -> None:
     """Add artists as _add_artists does, each once by name, and not when the tag has it already.
 
@@ -1015,11 +1019,21 @@ def _add_artists_by_name(
     a track of two numbers, only one crediting Schikaneder, has him once,
     and tags written again get nothing twice. Other values are left as
     they are.
+
+    The artists Picard tagged itself (``tagged``), for the works the
+    recording is linked to that credit them, aren't added either, whatever
+    it named them. It names them by their alias in the user's language, or
+    as the relationship credits them. One inherited from a parent work is
+    named from that work's lookup, which has no aliases, and never as a
+    relationship credits it: a number of "Iolanta" crediting "Modest
+    Tchaikovsky" doesn't get "Modest Ilyich Tchaikovsky" too, for the
+    number after it in the same track.
     """
     present = set(metadata.getall(name_tag))
+    tagged_ids = {artist.id for artist in tagged}
     extra = []
     for artist in artists:
-        if artist.name not in present:
+        if artist.id not in tagged_ids and artist.name not in present:
             present.add(artist.name)
             extra.append(artist)
     if extra:
@@ -1045,24 +1059,48 @@ def apply_composer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> 
     ]
 
 
-def apply_writer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
+def apply_writer_tags(
+    metadata: MetadataLike, segments: Sequence[Segment], performed: Sequence[Performance]
+) -> None:
     """Add inherited writers (see inherited_writers) to writer and _writersort.
 
-    By name, as Picard writes no IDs for writers (see _add_artists_by_name).
+    By name, as Picard writes no IDs for writers (see _add_artists_by_name),
+    and not the writers Picard has tagged: those of the works the recording
+    is linked to, its ``performed`` works. The segments can't tell them all:
+    a recording linked to a song and to a verse of it has a segment for the
+    verse alone (see resolve), but Picard tags the song's writer too.
     """
-    _add_artists_by_name(metadata, "writer", "~writersort", inherited_writers(segments))
+    tagged = [artist for performance in performed for artist in performance.work.writers or ()]
+    _add_artists_by_name(metadata, "writer", "~writersort", inherited_writers(segments), tagged)
 
 
-def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:
+def apply_lyricist_tags(
+    metadata: MetadataLike, segments: Sequence[Segment], performed: Sequence[Performance]
+) -> None:
     """Add inherited lyricists (see inherited_lyricists) to lyricist and _lyricistsort.
 
-    By name, as Picard writes no IDs for lyricists (see _add_artists_by_name).
+    By name, as Picard writes no IDs for lyricists (see _add_artists_by_name),
+    and not the lyricists Picard has tagged: those of the works the
+    recording is linked to, its ``performed`` works, as for writers (see
+    apply_writer_tags), but not of a performance marked
+    INSTRUMENTAL_ATTRIBUTE, for which Picard writes no lyricists.
     """
-    _add_artists_by_name(metadata, "lyricist", "~lyricistsort", inherited_lyricists(segments))
+    tagged = [
+        artist
+        for performance in performed
+        if INSTRUMENTAL_ATTRIBUTE not in performance.attributes
+        for artist in performance.work.lyricists or ()
+    ]
+    inherited = inherited_lyricists(segments)
+    _add_artists_by_name(metadata, "lyricist", "~lyricistsort", inherited, tagged)
 
 
 def apply_tags(
-    metadata: MetadataLike, segments: Sequence[Segment], recording_title: str | None = None
+    metadata: MetadataLike,
+    segments: Sequence[Segment],
+    recording_title: str | None = None,
+    *,
+    performed: Sequence[Performance],
 ) -> None:
     """Write the work, movement and work_hierarchy tags, and inherited credits.
 
@@ -1071,7 +1109,8 @@ def apply_tags(
     work and movement read from titles instead (see title_tags) only go in
     the standard tags, and the work has no ID for the _workid variable.
     Composers, writers and lyricists are added as apply_composer_tags,
-    apply_writer_tags and apply_lyricist_tags describe.
+    apply_writer_tags and apply_lyricist_tags describe, ``performed`` being
+    the recording's performances that ``segments`` were resolved from.
     """
     segments = with_excerpts(segments, recording_title)
     from_titles = title_tags(segments, recording_title)
@@ -1082,8 +1121,8 @@ def apply_tags(
         metadata.delete(JSON_TAG)
         _write_standard_tags(metadata, from_titles)
     apply_composer_tags(metadata, segments)
-    apply_writer_tags(metadata, segments)
-    apply_lyricist_tags(metadata, segments)
+    apply_writer_tags(metadata, segments, performed)
+    apply_lyricist_tags(metadata, segments, performed)
 
 
 def _write_standard_tags(metadata: MetadataLike, tags: StandardTags | None) -> None:

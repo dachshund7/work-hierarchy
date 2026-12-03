@@ -345,8 +345,8 @@ def process_track(api, track, metadata, track_node, release_node=None):
     metadata["~recording_workid"] = metadata.getall("musicbrainz_workid")
     # It needs no lookups
     apply_recording_date(metadata, recording)
-    write_tags = partial(apply_tags, recording_title=recording.get("title"))
     performed = performances(recording, picard_names)
+    write_tags = partial(apply_tags, recording_title=recording.get("title"), performed=performed)
     if isinstance(track, NonAlbumTrack):
         _tag_standalone(api, track, metadata, performed, write_tags)
     else:

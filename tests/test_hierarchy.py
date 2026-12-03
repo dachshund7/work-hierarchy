@@ -94,6 +94,13 @@ class FakeMetadata(dict):
         self.deleted.add(name)
 
 
+def tag(metadata, in_track, works, title=None):
+    """Tag a track of the given performances as the plugin does, returning its segments."""
+    segments = resolve(in_track, works).segments
+    apply_tags(metadata, segments, title, performed=in_track)
+    return segments
+
+
 # Titles
 
 
@@ -480,11 +487,9 @@ def test_songs_a_soundtrack_uses_lose_their_movement_tags():
     metadata["work"] = ["50/50"]
     for name in MOVEMENT_TAGS:
         metadata[name] = ["1"]
-    segments = resolve(
-        performed(ALL_WORKS[YELLOW_LEDBETTER]), {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]}
-    ).segments
+    in_track = performed(ALL_WORKS[YELLOW_LEDBETTER])
 
-    apply_tags(metadata, segments, "Yellow Ledbetter")
+    tag(metadata, in_track, {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]}, "Yellow Ledbetter")
 
     assert metadata["work"] == ["Yellow Ledbetter"]
     assert metadata.deleted >= set(MOVEMENT_TAGS)
@@ -859,8 +864,7 @@ OUVERTURE = work(
 
 def fireworks_movement(title, attributes=("partial",)):
     metadata = FakeMetadata()
-    segments = resolve(performed(OUVERTURE, attributes=attributes), {"hwv351": FIREWORKS}).segments
-    apply_tags(metadata, segments, title)
+    tag(metadata, performed(OUVERTURE, attributes=attributes), {"hwv351": FIREWORKS}, title)
     return metadata["movement"], json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"]
 
 
@@ -905,10 +909,10 @@ def test_tracks_of_several_works_are_not_named_after_the_recording():
         "ii", f"{FIREWORKS.title}: II. Bourrée", parents=[link("hwv351", FIREWORKS.title, 2)]
     )
     in_track = [*performed(OUVERTURE, attributes=["partial"]), *performed(bourree)]
-    segments = resolve(in_track, {"hwv351": FIREWORKS}).segments
     metadata = FakeMetadata()
+    title = f"{FIREWORKS.title}: Ia. Overture – Allegro / II. Bourrée"
 
-    apply_tags(metadata, segments, f"{FIREWORKS.title}: Ia. Overture – Allegro / II. Bourrée")
+    tag(metadata, in_track, {"hwv351": FIREWORKS}, title)
 
     assert metadata["movement"] == "Ouverture / Bourrée"
     assert [segment["excerpt"] for segment in json.loads(metadata[JSON_TAG])["segments"]] == [
@@ -930,12 +934,11 @@ def test_part_of_a_number_keeps_its_act():
         "Lakmé: Acte I. Air « Prendre le dessin d’un bijou »",
         parents=[link("act1", act.title, 8)],
     )
-    segments = resolve(performed(air, attributes=["partial"]), {"lakme": lakme, "act1": act})
+    in_track = performed(air, attributes=["partial"])
     metadata = FakeMetadata()
+    title = "Lakmé : Acte I. Air « Prendre le dessin d’un bijou » (Gerald)"
 
-    apply_tags(
-        metadata, segments.segments, "Lakmé : Acte I. Air « Prendre le dessin d’un bijou » (Gerald)"
-    )
+    tag(metadata, in_track, {"lakme": lakme, "act1": act}, title)
 
     assert metadata["movement"] == "Acte I: Air « Prendre le dessin d’un bijou » (Gerald)"
     assert metadata["movementnumber"] == "8"
@@ -959,7 +962,7 @@ def test_section_of_a_work_without_parts_is_named_after_the_recording(number, se
     node = recording("liszt_recital", 1, number)
     metadata = FakeMetadata()
 
-    apply_tags(metadata, resolve(performances(node), ALL_WORKS).segments, node["title"])
+    tag(metadata, performances(node), ALL_WORKS, node["title"])
 
     assert metadata["work"] == ["Sonata for Piano in B minor, S. 178"]
     assert (metadata["movement"], metadata["showmovement"]) == (section, "1")
@@ -973,7 +976,7 @@ SONATA = work("s178", "Sonata for Piano in B minor, S. 178")
 
 def sonata_section(title, attributes=("partial",)):
     metadata = FakeMetadata()
-    apply_tags(metadata, resolve(performed(SONATA, attributes=attributes), {}).segments, title)
+    tag(metadata, performed(SONATA, attributes=attributes), {}, title)
     return metadata.get("movement")
 
 
@@ -1001,10 +1004,14 @@ def test_sections_named_by_titles(title, section):
 def test_separators_in_brackets_name_no_part_of_a_movement():
     suite = work("s", "Suite")
     overture = work("o", "Suite: I. Ouverture", parents=[link("s", "Suite", 1)])
-    segments = resolve(performed(overture, attributes=["partial"]), {"s": suite}).segments
     metadata = FakeMetadata()
 
-    apply_tags(metadata, segments, "Suite (live, 1961: Proms)")
+    tag(
+        metadata,
+        performed(overture, attributes=["partial"]),
+        {"s": suite},
+        "Suite (live, 1961: Proms)",
+    )
 
     assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
     assert metadata["movement"] == "Ouverture"
@@ -1033,7 +1040,7 @@ def test_separators_in_brackets_name_no_part_of_a_movement():
 def test_titles_naming_only_the_work_name_no_section(work_title, title):
     whole = work("w", work_title)
     metadata = FakeMetadata()
-    apply_tags(metadata, resolve(performed(whole, attributes=["partial"]), {}).segments, title)
+    tag(metadata, performed(whole, attributes=["partial"]), {}, title)
     assert "movement" in metadata.deleted
     assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
 
@@ -1041,10 +1048,14 @@ def test_titles_naming_only_the_work_name_no_section(work_title, title):
 def test_title_of_a_work_with_a_colon_names_no_section():
     # A movement linked to a work of its own, which isn't part of the suite
     prelude = work("p", "Suite no. 1 in G major, BWV 1007: I. Prélude")
-    segments = resolve(performed(prelude, attributes=["partial"]), {}).segments
     metadata = FakeMetadata()
 
-    apply_tags(metadata, segments, "Suite No. 1 in G major, BWV 1007: I. Prélude –")
+    tag(
+        metadata,
+        performed(prelude, attributes=["partial"]),
+        {},
+        "Suite No. 1 in G major, BWV 1007: I. Prélude –",
+    )
 
     assert json.loads(metadata[JSON_TAG])["segments"][0]["excerpt"] is None
     # Read from the work's title instead (see title_tags)
@@ -1062,11 +1073,7 @@ def test_section_of_a_part_that_is_the_work_has_no_number():
     partial = [dataclasses.replace(p, attributes=("partial",)) for p in busoni_chorale(2)]
     metadata = FakeMetadata()
 
-    apply_tags(
-        metadata,
-        resolve(partial, ALL_WORKS).segments,
-        "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3: Opening",
-    )
+    tag(metadata, partial, ALL_WORKS, "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3: Opening")
 
     assert metadata["work"] == ["Nun komm' der Heiden Heiland, BWV 659, BV B 27/3"]
     assert metadata["movement"] == "Opening"
@@ -1078,9 +1085,10 @@ def test_section_of_a_part_that_is_the_work_has_no_number():
 
 def test_apply_tags():
     metadata = FakeMetadata()
-    segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
+    in_track = performances(recording("bach_keyboard_suites", 1, 4))
+    segments = resolve(in_track, ALL_WORKS).segments
 
-    apply_tags(metadata, segments)
+    apply_tags(metadata, segments, performed=in_track)
 
     assert metadata["work"] == ["Ouvertüre nach französischer Art h-Moll, BWV 831"]
     assert metadata["movement"] == "Passepied I / Passepied II"
@@ -1094,13 +1102,12 @@ def test_apply_tags():
 def test_workid_variable_has_the_ids_of_the_works():
     # The suite's, though musicbrainz_workid has its two movements'
     metadata = FakeMetadata()
-    segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
-    apply_tags(metadata, segments)
+    tag(metadata, performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS)
     assert metadata[WORK_ID_VARIABLE] == ["13c7fae5-83ee-4a34-be2f-efbf7a0e6639"]
 
     # Several works, in the order of the work tag
     songs = performed(work("d328", "Erlkönig, D. 328"), work("d257", "Heidenröslein, D. 257"))
-    apply_tags(metadata, resolve(songs, {}).segments)
+    tag(metadata, songs, {})
     assert (metadata["work"], metadata[WORK_ID_VARIABLE]) == (
         ["Erlkönig, D. 328", "Heidenröslein, D. 257"],
         ["d328", "d257"],
@@ -1108,7 +1115,7 @@ def test_workid_variable_has_the_ids_of_the_works():
 
     # One for each, though two works have the same title
     medley = performed(work("gounod", "Ave Maria"), work("vavilov", "Ave Maria"))
-    apply_tags(metadata, resolve(medley, {}).segments)
+    tag(metadata, medley, {})
     assert (metadata["work"], metadata[WORK_ID_VARIABLE]) == (
         ["Ave Maria", "Ave Maria"],
         ["gounod", "vavilov"],
@@ -1116,26 +1123,26 @@ def test_workid_variable_has_the_ids_of_the_works():
 
     # A work read from a title isn't one on MusicBrainz
     prelude = work("p", "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude")
-    apply_tags(metadata, resolve(performed(prelude), {}).segments)
+    tag(metadata, performed(prelude), {})
     assert metadata["work"] == ["Suite for Cello Solo no. 1 in G major, BWV 1007"]
     assert WORK_ID_VARIABLE in metadata.deleted
 
     # Nor is there one without works
     metadata[WORK_ID_VARIABLE] = ["stale"]
-    apply_tags(metadata, [], "Yesterday")
+    apply_tags(metadata, [], "Yesterday", performed=[])
     assert WORK_ID_VARIABLE in metadata.deleted
 
 
 def test_apply_tags_without_movement_removes_movement_tags():
     metadata = FakeMetadata()
-    apply_tags(metadata, resolve(performed(work("s", "Erlkönig")), {}).segments)
+    tag(metadata, performed(work("s", "Erlkönig")), {})
     assert metadata["work"] == ["Erlkönig"]
     assert metadata.deleted == {"movement", "movementnumber", "movementtotal", "showmovement"}
 
 
 def test_apply_tags_without_works_removes_tags_but_keeps_work():
     metadata = FakeMetadata()
-    apply_tags(metadata, ())
+    apply_tags(metadata, (), performed=())
     assert metadata.deleted == {
         JSON_TAG,
         "movement",
@@ -1659,7 +1666,7 @@ def test_inherited_composers_are_unique_by_id():
 def test_apply_tags_adds_inherited_composers():
     number = without_composers(recording("zauberfloete", 1, 2))
     metadata = FakeMetadata()
-    apply_tags(metadata, resolve(performances(number), ALL_WORKS).segments)
+    tag(metadata, performances(number), ALL_WORKS)
     assert metadata["composer"] == [MOZART.name]
     assert metadata["musicbrainz_composerid"] == [MOZART.id]
 
@@ -1807,25 +1814,68 @@ def test_apply_writer_tags_adds_to_picards():
     linked = work("l", "Other Song", writers=[Artist("o", "Other")])
     verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)])
     works = {"s": work("s", "Song", writers=[SONGWRITER])}
-    segments = resolve(performed(linked, verse), works).segments
+    in_track = performed(linked, verse)
+    segments = resolve(in_track, works).segments
     metadata = FakeMetadata()
     # As Picard tags it, from the linked work's writer
     metadata["writer"] = ["Other"]
     metadata["~writersort"] = ["Other"]
 
-    apply_writer_tags(metadata, segments)
+    apply_writer_tags(metadata, segments, in_track)
 
     expected = {"writer": ["Other", "Songwriter"], "~writersort": ["Other", "Songwriter, The"]}
     assert metadata == expected
     # Applying again, as each level of ancestors arrives, adds nothing.
-    apply_writer_tags(metadata, segments)
+    apply_writer_tags(metadata, segments, in_track)
     assert metadata == expected
 
 
-def test_apply_writer_tags_leaves_tags_alone_when_nothing_is_inherited():
-    segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
+def test_writers_picard_tagged_under_another_name_are_not_added_again():
+    # Two verses of a song in one track. The first credits the song's writer
+    # itself, so Picard tags them, by the name its relationship credits. The
+    # second takes them from the song, whose lookup gives their main name
+    song = {"s": work("s", "Song", writers=[SONGWRITER])}
+    parent = [link("s", "Song")]
+    crediting = work("v1", "Song: Verse 1", parent, writers=[SONGWRITER])
+    inheriting = work("v2", "Song: Verse 2", parent)
+    in_track = performed(crediting, inheriting)
+    segments = resolve(in_track, song).segments
+    assert inherited_writers(segments) == (SONGWRITER,)
     metadata = FakeMetadata()
-    apply_writer_tags(metadata, segments)
+    metadata["writer"] = ["The Songwriter"]
+    metadata["~writersort"] = ["Songwriter, The"]
+
+    apply_writer_tags(metadata, segments, in_track)
+
+    assert metadata == {"writer": ["The Songwriter"], "~writersort": ["Songwriter, The"]}
+
+
+def test_writers_picard_tagged_for_a_work_linked_with_its_part_are_not_added_again():
+    # A recording linked to a song and to a verse of it, an editing mistake
+    # that does occur, is a performance of the verse alone (see resolve).
+    # Picard still tags the song's writer, by the name its relationship
+    # credits, and the verse takes them from the song's lookup, by their
+    # main name
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)])
+    in_track = performed(song, verse)
+    segments = resolve(in_track, {"s": song}).segments
+    assert [segment.performed.id for segment in segments] == ["v"]
+    assert inherited_writers(segments) == (SONGWRITER,)
+    metadata = FakeMetadata()
+    metadata["writer"] = ["The Songwriter"]
+    metadata["~writersort"] = ["Songwriter, The"]
+
+    apply_writer_tags(metadata, segments, in_track)
+
+    assert metadata == {"writer": ["The Songwriter"], "~writersort": ["Songwriter, The"]}
+
+
+def test_apply_writer_tags_leaves_tags_alone_when_nothing_is_inherited():
+    in_track = performances(recording("zauberfloete", 1, 2))
+    segments = resolve(in_track, ALL_WORKS).segments
+    metadata = FakeMetadata()
+    apply_writer_tags(metadata, segments, in_track)
     assert metadata == {}
     assert metadata.deleted == set()
 
@@ -1962,13 +2012,14 @@ def test_languages_of_works(node, languages):
 def test_apply_lyricist_tags_adds_to_picards():
     linked = work("l", "Song", lyricists=[Artist("o", "Other")])
     unlinked = work("u", "Opera: No. 1", parents=[link("t", "Opera", 1)], languages=["deu"])
-    segments = resolve(performed(linked, unlinked), OPERA_WITH_LIBRETTIST).segments
+    in_track = performed(linked, unlinked)
+    segments = resolve(in_track, OPERA_WITH_LIBRETTIST).segments
     metadata = FakeMetadata()
     # As Picard tags it, from the linked work's lyricist.
     metadata["lyricist"] = ["Other"]
     metadata["~lyricistsort"] = ["Other"]
 
-    apply_lyricist_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments, in_track)
 
     expected = {
         "lyricist": ["Other", "Emanuel Schikaneder"],
@@ -1976,7 +2027,7 @@ def test_apply_lyricist_tags_adds_to_picards():
     }
     assert metadata == expected
     # Applying again, as each level of ancestors arrives, adds nothing.
-    apply_lyricist_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments, in_track)
     assert metadata == expected
 
 
@@ -1984,14 +2035,15 @@ def test_lyricists_already_tagged_are_not_added_again():
     # Two numbers, „Die Strahlen der Sonne vertreiben die Nacht” crediting
     # no librettist and „Heil sei euch Geweihten” crediting Schikaneder
     number = recording("zauberfloete", 2, 20)
-    segments = resolve(performances(number), ALL_WORKS).segments
+    in_track = performances(number)
+    segments = resolve(in_track, ALL_WORKS).segments
     assert [artist.name for artist in inherited_lyricists(segments)] == ["Emanuel Schikaneder"]
     metadata = FakeMetadata()
     # As Picard tags it, from the second number's credit
     metadata["lyricist"] = ["Emanuel Schikaneder"]
     metadata["~lyricistsort"] = ["Schikaneder, Emanuel"]
 
-    apply_lyricist_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments, in_track)
 
     assert metadata["lyricist"] == ["Emanuel Schikaneder"]
     assert metadata["~lyricistsort"] == ["Schikaneder, Emanuel"]
@@ -2008,13 +2060,87 @@ def test_lyricists_of_the_same_name_are_added_once():
         work(f"n{n}", f"Opera {n}: No. 1", parents=[link(f"t{n}", f"Opera {n}")], languages=["ita"])
         for n in (1, 2)
     ]
-    segments = resolve(performed(*numbers), works).segments
+    in_track = performed(*numbers)
+    segments = resolve(in_track, works).segments
     assert len(inherited_lyricists(segments)) == 2
     metadata = FakeMetadata()
 
-    apply_lyricist_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments, in_track)
 
     assert metadata == {"lyricist": ["Librettist"], "~lyricistsort": ["Librettist"]}
+
+
+def iolanta_numbers():
+    """Two numbers of "Iolanta", the first crediting the librettist the opera credits."""
+    librettist = Artist("mt", "Modest Ilyich Tchaikovsky", "Tchaikovsky, Modest Ilyich")
+    opera = {"t": work("t", "Iolanta", lyricists=[librettist], languages=["rus"])}
+    parent = [link("t", "Iolanta")]
+    crediting = work("n1", "Iolanta: No. 1", parent, lyricists=[librettist], languages=["rus"])
+    inheriting = work("n2", "Iolanta: No. 2", parent, languages=["rus"])
+    return crediting, inheriting, opera
+
+
+def test_lyricists_picard_tagged_under_another_name_are_not_added_again():
+    # Picard names the librettist of the first number by his alias in the
+    # user's language, or as the relationship credits him. The second
+    # number takes him from the opera, whose lookup gives only his main name
+    crediting, inheriting, opera = iolanta_numbers()
+    in_track = performed(crediting, inheriting)
+    segments = resolve(in_track, opera).segments
+    [inherited_librettist] = inherited_lyricists(segments)
+    assert inherited_librettist.name == "Modest Ilyich Tchaikovsky"
+    metadata = FakeMetadata()
+    metadata["lyricist"] = ["Modest Tchaikovsky"]
+    metadata["~lyricistsort"] = ["Tchaikovsky, Modest"]
+
+    apply_lyricist_tags(metadata, segments, in_track)
+
+    assert metadata == {
+        "lyricist": ["Modest Tchaikovsky"],
+        "~lyricistsort": ["Tchaikovsky, Modest"],
+    }
+
+
+def test_lyricists_of_instrumental_performances_are_not_taken_for_tagged():
+    # Picard writes no lyricist for the first number, played without its
+    # words, so the second still takes him from the opera
+    crediting, inheriting, opera = iolanta_numbers()
+    in_track = [*performed(crediting, attributes=["instrumental"]), *performed(inheriting)]
+    metadata = FakeMetadata()
+
+    apply_lyricist_tags(metadata, resolve(in_track, opera).segments, in_track)
+
+    assert metadata == {
+        "lyricist": ["Modest Ilyich Tchaikovsky"],
+        "~lyricistsort": ["Tchaikovsky, Modest Ilyich"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("attributes", "picards", "expected"),
+    [
+        ((), ["Modest Tchaikovsky"], ["Modest Tchaikovsky"]),
+        # Picard writes no lyricist for the opera, played without its words
+        (["instrumental"], [], ["Modest Ilyich Tchaikovsky"]),
+    ],
+)
+def test_lyricists_picard_tagged_for_a_work_linked_with_its_part_are_not_added_again(
+    attributes, picards, expected
+):
+    # A recording linked to the opera and to one of its numbers is a
+    # performance of the number alone (see resolve), but Picard tags the
+    # opera's librettist too, by the name it gives him
+    _, inheriting, opera = iolanta_numbers()
+    in_track = [*performed(opera["t"], attributes=attributes), *performed(inheriting)]
+    segments = resolve(in_track, opera).segments
+    assert [segment.performed.id for segment in segments] == ["n2"]
+    metadata = FakeMetadata()
+    if picards:
+        metadata["lyricist"] = picards
+
+    apply_lyricist_tags(metadata, segments, in_track)
+
+    assert metadata["lyricist"] == expected
 
 
 def test_lyricists_without_a_sort_name_are_sorted_by_name():
@@ -2022,22 +2148,23 @@ def test_lyricists_without_a_sort_name_are_sorted_by_name():
     opera = {"t": work("t", "Opera", lyricists=[unnamed])}
     number = work("n", "Opera: No. 1", parents=[link("t", "Opera", 1)], languages=["ita"])
     metadata = FakeMetadata()
-    apply_lyricist_tags(metadata, resolve(performed(number), opera).segments)
+    in_track = performed(number)
+    apply_lyricist_tags(metadata, resolve(in_track, opera).segments, in_track)
     assert metadata == {"lyricist": ["Librettist"], "~lyricistsort": ["Librettist"]}
 
 
 def test_apply_tags_adds_inherited_lyricists():
     metadata = FakeMetadata()
-    segments = resolve(performances(recording("zauberfloete", 2, 15)), ALL_WORKS).segments
-    apply_tags(metadata, segments)
+    tag(metadata, performances(recording("zauberfloete", 2, 15)), ALL_WORKS)
     assert metadata["lyricist"] == ["Emanuel Schikaneder"]
     assert metadata["~lyricistsort"] == ["Schikaneder, Emanuel"]
 
 
 def test_apply_lyricist_tags_leaves_tags_alone_when_nothing_is_inherited():
-    segments = resolve(performances(recording("zauberfloete", 1, 1)), ALL_WORKS).segments
+    in_track = performances(recording("zauberfloete", 1, 1))
+    segments = resolve(in_track, ALL_WORKS).segments
     metadata = FakeMetadata()
-    apply_lyricist_tags(metadata, segments)
+    apply_lyricist_tags(metadata, segments, in_track)
     assert metadata == {}
     assert metadata.deleted == set()
 
@@ -2048,9 +2175,8 @@ def test_apply_lyricist_tags_leaves_tags_alone_when_nothing_is_inherited():
 def test_unlinked_movement_is_read_from_its_title():
     prelude = work("p", "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude")
     metadata = FakeMetadata()
-    segments = resolve(performed(prelude), {}).segments
 
-    apply_tags(metadata, segments)
+    tag(metadata, performed(prelude), {})
 
     assert metadata["work"] == ["Suite for Cello Solo no. 1 in G major, BWV 1007"]
     assert metadata["movement"] == "Prélude"
