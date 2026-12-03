@@ -1453,14 +1453,7 @@ def test_composers_are_dated_by_their_credits(work_id, date):
 
 def credit(kind, artist_id, begin=None, end=None, attributes=()):
     artist = {"id": artist_id, "name": artist_id.title(), "sort-name": artist_id.title()}
-    return {
-        "target-type": "artist",
-        "type": kind,
-        "artist": artist,
-        "begin": begin,
-        "end": end,
-        "attributes": list(attributes),
-    }
+    return {**dated("artist", kind, begin, end), "artist": artist, "attributes": list(attributes)}
 
 
 def test_artist_credited_twice_is_dated_by_both_credits():

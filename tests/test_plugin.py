@@ -48,6 +48,11 @@ def enable_script(settings, script):
     settings["list_of_scripts"] = [(0, "test", True, script)]
 
 
+def zauberfloete_recording():
+    """The recording of track 1/2, "Akt I: No. 1 Introduktion", a fresh copy each call."""
+    return load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+
+
 def load_standalone(picard_env, recording):
     """A standalone recording with one file, loaded the way Picard does."""
     picard_env.tagger.nats = NatAlbum()
@@ -251,13 +256,13 @@ def test_writer_is_inherited_from_the_parent_work(picard_env):
     # Mozart credited as the writer of the works above track 1/2's number
     web = picard_env.web
     album = start_album_load(zauberfloete_with_unlinked_composer())
-    while web.queue:
-        work_id, handler = web.queue.pop(0)
-        work = load_work(work_id)
+
+    def composer_as_writer(work):
         for rel in work.get("relations", ()):
             if rel.get("type") == "composer":
                 rel["type"] = "writer"
-        handler(work, MagicMock(), None)
+
+    web.serve(edit=composer_as_writer)
 
     # Named and sorted as Picard writes a work's own writers
     assert tags(track(album, 1, 2), "composer", "writer", "~writersort") == {
@@ -269,24 +274,20 @@ def test_writer_is_inherited_from_the_parent_work(picard_env):
     assert tags(track(album, 1, 3), "writer") == {"writer": []}
 
 
-def serve_with_cyrillic_mozart(web):
-    """Answer the work lookups, with Mozart's name in Cyrillic, as for a composer
-    whose main name on MusicBrainz is in another script."""
-    while web.queue:
-        work_id, handler = web.queue.pop(0)
-        work = load_work(work_id)
-        for rel in work.get("relations", ()):
-            artist = rel.get("artist")
-            if artist and artist.get("id") == MOZART_ID:
-                artist["name"] = "Вольфганг Амадей Моцарт"
-        handler(work, MagicMock(), None)
+def cyrillic_mozart(work):
+    """Mozart's name in Cyrillic, as for a composer whose main name on
+    MusicBrainz is in another script."""
+    for rel in work.get("relations", ()):
+        artist = rel.get("artist")
+        if artist and artist.get("id") == MOZART_ID:
+            artist["name"] = "Вольфганг Амадей Моцарт"
 
 
 def test_inherited_composers_are_named_as_picard_names_composers(picard_env):
     # Without "Translate artist names", MusicBrainz's main name, as Picard
     # writes for the composers it finds itself
     album = start_album_load(zauberfloete_with_unlinked_composer())
-    serve_with_cyrillic_mozart(picard_env.web)
+    picard_env.web.serve(edit=cyrillic_mozart)
     assert track(album, 1, 2).metadata.getall("composer") == ["Вольфганг Амадей Моцарт"]
 
     # With it and "Use artist sort name for translation", the sort name
@@ -294,7 +295,7 @@ def test_inherited_composers_are_named_as_picard_names_composers(picard_env):
     picard_env.settings["translate_artist_names"] = True
     picard_env.settings["translate_from_sortname"] = True
     album = start_album_load(zauberfloete_with_unlinked_composer())
-    serve_with_cyrillic_mozart(picard_env.web)
+    picard_env.web.serve(edit=cyrillic_mozart)
     assert tags(track(album, 1, 2), "composer", "composersort") == {
         "composer": ["Wolfgang Amadeus Mozart"],
         "composersort": ["Mozart, Wolfgang Amadeus"],
@@ -624,7 +625,7 @@ def test_recording_without_works_is_tagged_from_its_title(picard_env):
 
 def test_standalone_recording(picard_env):
     web = picard_env.web
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, file = load_standalone(picard_env, recording)
 
     # Picard considers the track loaded straight away, with the act known
@@ -646,8 +647,7 @@ def test_standalone_recording(picard_env):
 def test_a_work_performed_whole_is_looked_up_for_its_aliases(picard_env):
     web = picard_env.web
     song = {"id": "e0000000-0000-0000-0000-000000000328", "title": "Erlkönig, D. 328"}
-    recording = json.loads(json.dumps(load_fixture("zauberfloete")["media"][0]["tracks"][1]))
-    recording = recording["recording"]
+    recording = zauberfloete_recording()
     recording["relations"] = [
         {
             "type": "performance",
@@ -744,7 +744,7 @@ def test_standalone_recording_keeps_the_whitespace_scripts_leave(picard_env):
     would look changed in Picard, and that change would be kept.
     """
     enable_script(picard_env.settings, "$set(work,%work% )")
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
     assert t.metadata["work"] == "Die Zauberflöte, K. 620: Akt I "
 
@@ -769,7 +769,7 @@ def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env,
             metadata.strip_whitespace()
 
     monkeypatch.setattr(NonAlbumTrack, "run_scripts", staticmethod(run_scripts_3_0_5))
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
     stripped.clear()
 
@@ -782,7 +782,7 @@ def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env,
 
 
 def test_standalone_recording_is_left_alone_when_lookups_find_nothing(picard_env):
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, file = load_standalone(picard_env, recording)
     t.metadata["comment"] = "Edited in Picard"
 
@@ -795,7 +795,7 @@ def test_standalone_recording_is_left_alone_when_lookups_find_nothing(picard_env
 
 def test_stopped_standalone_recording_is_left_alone(picard_env):
     web = picard_env.web
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, file = load_standalone(picard_env, recording)
     t.metadata["comment"] = "Edited in Picard"
 
@@ -812,7 +812,7 @@ def test_stopped_standalone_recording_is_left_alone(picard_env):
 
 
 def test_standalone_recording_keeps_changes_made_while_looking_up(picard_env):
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, file = load_standalone(picard_env, recording)
     t.metadata["comment"] = "Edited in Picard"
     t.metadata.delete("title")
@@ -828,7 +828,7 @@ def test_standalone_recording_keeps_changes_made_while_looking_up(picard_env):
 
 def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
     web = picard_env.web
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
     # The act arrives, so the opera is looked up next.
     [(act, handler)], web.queue = web.queue, []
@@ -848,7 +848,7 @@ def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
 
 
 def test_standalone_recording_refreshed_without_relationships_is_left_alone(picard_env):
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
 
     # Refreshed meanwhile, with "Use track relationships" turned off.
@@ -871,7 +871,7 @@ def test_disabling_the_plugin_finishes_loading_albums(picard_env):
 
 def test_refreshed_standalone_recording_keeps_its_new_tags(picard_env):
     web = picard_env.web
-    recording = load_fixture("zauberfloete")["media"][0]["tracks"][1]["recording"]
+    recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
     assert web.queue  # The act's lookup is waiting.
 

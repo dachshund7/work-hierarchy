@@ -221,6 +221,11 @@ class Artist:
     #: instruments, such as an orchestration.
     instruments: tuple[str, ...] = field(default=(), compare=False)
 
+    @property
+    def sorted_as(self) -> str:
+        """The sort name, or for an artist without one the name, as in composersort."""
+        return self.sort_name or self.name
+
 
 def _alias_names(node: Mapping[str, Any]) -> tuple[str, ...] | None:
     """The names of a work node's aliases, once each, without its title.
@@ -482,7 +487,7 @@ def _artist_json(artist: Artist) -> dict[str, Any]:
     return {
         "id": artist.id,
         "name": artist.name,
-        "sort_name": artist.sort_name or artist.name,
+        "sort_name": artist.sorted_as,
         "date": artist.date,
     }
 
@@ -867,8 +872,7 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     inherited_writers): a verse of a song by its writer takes none of the
     musical's composers.
     """
-    uncredited = [segment for segment in segments if not _credits_music(segment.performed)]
-    return _nearest_credits(uncredited, _credits_music, lambda node: node.composers)
+    return _nearest_credits(segments, _credits_music, lambda node: node.composers)
 
 
 def inherited_writers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
@@ -881,8 +885,7 @@ def inherited_writers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     whether the work has words or not, as Picard writes writers for a
     performance marked INSTRUMENTAL_ATTRIBUTE as well.
     """
-    uncredited = [segment for segment in segments if not _credits_music(segment.performed)]
-    return _nearest_credits(uncredited, _credits_music, lambda node: node.writers)
+    return _nearest_credits(segments, _credits_music, lambda node: node.writers)
 
 
 def _credits_music(node: Node) -> bool:
@@ -902,14 +905,17 @@ def _nearest_credits(
 ) -> tuple[Artist, ...]:
     """The ``artists`` of each segment's nearest ancestor that ``credits`` its music or words.
 
-    Each artist once, by ID, in the order of the segments: Schikaneder once
-    for a track of two numbers of "Die Zauberflöte" that credit no one. The
+    Only for segments whose performed work doesn't credit it itself. Each
+    artist once, by ID, in the order of the segments: Schikaneder once for
+    a track of two numbers of "Die Zauberflöte" that credit no one. The
     nearest ancestor can give no one: a verse of a song by its writer
     takes the song's writer, and neither the composer nor the lyricist of
     the musical the song is in, as they didn't write it.
     """
     result: dict[str, Artist] = {}
     for segment in segments:
+        if credits(segment.performed):
+            continue
         nearest = next((node for node in reversed(segment.path[:-1]) if credits(node)), None)
         if nearest is not None:
             for artist in artists(nearest) or ():
@@ -927,7 +933,7 @@ def _add_artists(
     metadata[name_tag] = [*metadata.getall(name_tag), *(artist.name for artist in artists)]
     metadata[sort_tag] = [
         *metadata.getall(sort_tag),
-        *(artist.sort_name or artist.name for artist in artists),
+        *(artist.sorted_as for artist in artists),
     ]
 
 
@@ -995,15 +1001,12 @@ def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     inherited_writers).
     """
 
-    def uncredited(segment: Segment) -> bool:
-        work = segment.performed
-        has_words = any(language != NO_WORDS_LANGUAGE for language in work.languages or ())
-        instrumental = INSTRUMENTAL_ATTRIBUTE in segment.attributes
-        return not _credits_words(work) and has_words and not instrumental
+    def sung(segment: Segment) -> bool:
+        languages = segment.performed.languages or ()
+        has_words = any(language != NO_WORDS_LANGUAGE for language in languages)
+        return has_words and INSTRUMENTAL_ATTRIBUTE not in segment.attributes
 
-    return _nearest_credits(
-        filter(uncredited, segments), _credits_words, lambda node: node.lyricists
-    )
+    return _nearest_credits(filter(sung, segments), _credits_words, lambda node: node.lyricists)
 
 
 def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:

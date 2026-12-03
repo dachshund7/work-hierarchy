@@ -41,15 +41,26 @@ class FakeWebService(QtCore.QObject):
         self.queue.append((work_id, handler))
         return MagicMock()
 
-    def serve(self, fail: frozenset[str] = frozenset()) -> None:
-        """Answer queued lookups, including ones made while answering."""
+    def serve(
+        self,
+        fail: frozenset[str] = frozenset(),
+        edit: Callable[[dict], None] | None = None,
+    ) -> None:
+        """Answer queued lookups, including ones made while answering.
+
+        ``edit`` changes each work's JSON before it's given, for a case the
+        fixtures don't have.
+        """
         while self.queue:
             work_id, handler = self.queue.pop(0)
             if work_id in fail:
                 error = QtNetwork.QNetworkReply.NetworkError.ContentNotFoundError
                 handler(None, MagicMock(), error)
-            else:
-                handler(load_work(work_id), MagicMock(), None)
+                continue
+            work = load_work(work_id)
+            if edit is not None:
+                edit(work)
+            handler(work, MagicMock(), None)
 
     @property
     def num_pending_web_requests(self) -> int:
