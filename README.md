@@ -198,19 +198,23 @@ The rules:
   takes the song's writer, who wrote it, and not the musical's composer,
   who didn't. Writers are added whether the work has words or not, as
   Picard writes a work's own writers for an instrumental recording too.
+  A verse that credits its own librettist or lyricist takes the song's
+  writer as a composer instead, as the writer wrote only its music.
 - In the same way, when a performed work with words credits no librettist,
   lyricist or writer, but a work above it does, the nearest such work's
-  librettists and lyricists, none if it credits only a writer, as that
-  song does, are added to `lyricist` and `_lyricistsort`, after
-  any Picard set, and once each by name, as Picard writes no IDs for them. On
-  one recording of Die Zauberflöte, "Die Zauberflöte: Akt II. „Tamino mein! O
-  welch Glück!” (Pamina, Tamino)" credits no one, though the numbers around it
-  credit Emanuel Schikaneder, so it takes Schikaneder from "Die Zauberflöte,
-  K. 620: Akt II". A work has words if MusicBrainz gives it a language other
-  than "[No lyrics]": the Ouvertüre and "Marsch der Priester" take no
-  lyricist, and nor does a work whose language MusicBrainz doesn't give, or a
-  recording marked "instrumental", for which Picard writes no lyricists
-  either.
+  librettists and lyricists are added to `lyricist` and `_lyricistsort`,
+  and so are its writers, unless the work took them as writers already: a
+  verse of a song by its writer that credits its own composer takes the
+  writer as its lyricist, as the writer wrote only its words. They're
+  added after any Picard set, and once each by name, as Picard writes no
+  IDs for them. On one recording of Die Zauberflöte, "Die Zauberflöte: Akt
+  II. „Tamino mein! O welch Glück!” (Pamina, Tamino)" credits no one,
+  though the numbers around it credit Emanuel Schikaneder, so it takes
+  Schikaneder from "Die Zauberflöte, K. 620: Akt II". A work has words if
+  MusicBrainz gives it a language other than "[No lyrics]": the Ouvertüre
+  and "Marsch der Priester" take no lyricist, and nor does a work whose
+  language MusicBrainz doesn't give, or a recording marked "instrumental",
+  for which Picard writes no lyricists either.
 - `recordingdate` runs from the earliest to the latest date MusicBrainz gives
   the recording's performance of its works and the sessions of its players,
   singers and conductors, and of its recording, balance and sound

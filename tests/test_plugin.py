@@ -226,14 +226,14 @@ def test_section_of_a_work_without_parts_is_named_after_its_recording(picard_env
 MOZART_ID = "b972f589-fb0e-474e-b64a-803b0364fa75"
 
 
-def zauberfloete_with_unlinked_composer():
-    """The release, with the composer of track 1/2's number removed."""
+def zauberfloete_with_unlinked_composer(credits=("composer",)):
+    """The release, with the composer, or other ``credits``, of track 1/2's number removed."""
     release = load_fixture("zauberfloete")
     recording = release["media"][0]["tracks"][1]["recording"]
     for rel in recording["relations"]:
         if rel.get("type") == "performance":
             work = rel["work"]
-            work["relations"] = [r for r in work["relations"] if r.get("type") != "composer"]
+            work["relations"] = [r for r in work["relations"] if r.get("type") not in credits]
     return release
 
 
@@ -251,17 +251,18 @@ def test_composer_is_inherited_from_the_parent_work(picard_env):
     assert track(album, 1, 3).metadata.getall("musicbrainz_composerid") == [MOZART_ID]
 
 
+def composer_as_writer(work):
+    """Mozart credited as the writer of the works above track 1/2's number."""
+    for rel in work.get("relations", ()):
+        if rel.get("type") == "composer":
+            rel["type"] = "writer"
+
+
 def test_writer_is_inherited_from_the_parent_work(picard_env):
     # As for a verse of a song credited to its writer, which credits no one:
-    # Mozart credited as the writer of the works above track 1/2's number
+    # the number without its librettist too
     web = picard_env.web
-    album = start_album_load(zauberfloete_with_unlinked_composer())
-
-    def composer_as_writer(work):
-        for rel in work.get("relations", ()):
-            if rel.get("type") == "composer":
-                rel["type"] = "writer"
-
+    album = start_album_load(zauberfloete_with_unlinked_composer(("composer", "librettist")))
     web.serve(edit=composer_as_writer)
 
     # Named and sorted as Picard writes a work's own writers
@@ -272,6 +273,19 @@ def test_writer_is_inherited_from_the_parent_work(picard_env):
     }
     # Tracks with their own composer get no writer.
     assert tags(track(album, 1, 3), "writer") == {"writer": []}
+
+
+def test_writer_of_the_music_alone_is_inherited_as_composer(picard_env):
+    # The number credits Schikaneder for its words, so Mozart, credited as
+    # writer above it, wrote only its music
+    album = start_album_load(zauberfloete_with_unlinked_composer())
+    picard_env.web.serve(edit=composer_as_writer)
+
+    assert tags(track(album, 1, 2), "composer", "musicbrainz_composerid", "writer") == {
+        "composer": ["Wolfgang Amadeus Mozart"],
+        "musicbrainz_composerid": [MOZART_ID],
+        "writer": [],
+    }
 
 
 def cyrillic_mozart(work):

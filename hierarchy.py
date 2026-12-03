@@ -34,7 +34,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from typing import Protocol
@@ -261,9 +261,10 @@ class WorkInfo:
     #: The artists credited as its writers, MusicBrainz's credit for words
     #: and music together, which many songs have instead of composers and
     #: lyricists. Used to tell a soundtrack's songs from its cues (see
-    #: _uses_others_song), for the writers of its parts that credit no one
-    #: (see inherited_writers), and so that a work credited to writers
-    #: inherits no composers or lyricists.
+    #: _uses_others_song), for the writers, composers or lyricists of its
+    #: parts that don't credit their music or words (see
+    #: _inherited_credits), and so that a work credited to writers inherits
+    #: no composers or lyricists.
     writers: tuple[Artist, ...] = ()
     #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
     #: MusicBrainz lets a work have an attribute more than once, as "High and
@@ -870,22 +871,82 @@ def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
     musical it's in credits a composer. When the nearest ancestor is
     credited to writers, its parts take its writers instead (see
     inherited_writers): a verse of a song by its writer takes none of the
-    musical's composers.
+    musical's composers. A part that credits its words, to a lyricist of
+    its own, takes them as composers, as they wrote only its music.
     """
-    return _nearest_credits(segments, _credits_music, lambda node: node.composers)
+    return _each_once(_inherited_credits(segment).composers for segment in segments)
 
 
 def inherited_writers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
-    """Writers of ancestor works, for performed works that credit no one for their music.
+    """Writers of ancestor works, for performed works that credit no one for their music or words.
 
     The works that would take composers (see inherited_composers), when
     their nearest ancestor that credits its music credits writers: a verse
     of a song credited to its writer, which credits no one, takes the
     song's writer. The writers wrote its words too, but they're taken
     whether the work has words or not, as Picard writes writers for a
-    performance marked INSTRUMENTAL_ATTRIBUTE as well.
+    performance marked INSTRUMENTAL_ATTRIBUTE as well. A part that credits
+    its music or its words itself takes them as lyricists or composers
+    instead, for the side it doesn't credit.
     """
-    return _nearest_credits(segments, _credits_music, lambda node: node.writers)
+    return _each_once(_inherited_credits(segment).writers for segment in segments)
+
+
+def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
+    """Librettists and lyricists of ancestor works, for performed works with words but no credit.
+
+    MusicBrainz often credits an opera's librettist to the opera and its
+    acts, but not to all of its numbers: "Die Zauberflöte: Akt II. „Tamino
+    mein! O welch Glück!”" credits no one, though the numbers around it
+    credit Emanuel Schikaneder. Each performed work that credits no one for
+    its words takes the librettists and lyricists of its nearest ancestor
+    that does (see _credits_words), but only when MusicBrainz gives it a
+    language, and one other than NO_WORDS_LANGUAGE: "Die Zauberflöte:
+    Ouvertüre" has no words, and neither does a performance marked
+    INSTRUMENTAL_ATTRIBUTE, for which Picard writes no lyricists either.
+
+    A work credited to writers credits its words already. When the nearest
+    ancestor is credited to writers, a part that credits no one takes them
+    as writers (see inherited_writers), but a part that credits its own
+    composer takes them as lyricists, as they wrote only its words.
+    """
+    return _each_once(_inherited_credits(segment).lyricists for segment in segments)
+
+
+class _Credits(NamedTuple):
+    composers: tuple[Artist, ...]
+    writers: tuple[Artist, ...]
+    lyricists: tuple[Artist, ...]
+
+
+def _inherited_credits(segment: Segment) -> _Credits:
+    """The composers, writers and lyricists a performed work takes from its ancestors.
+
+    A writer's credit is one for music and for words, so it fills
+    whichever the work doesn't credit itself, from the nearest ancestor
+    crediting each. The writer of a song is the writer of a verse of it
+    that credits no one, the lyricist of a verse that credits its own
+    composer, and the composer of one that credits its own lyricist.
+    """
+    work = segment.performed
+    composers: tuple[Artist, ...] = ()
+    writers: tuple[Artist, ...] = ()
+    lyricists: tuple[Artist, ...] = ()
+    music = None if _credits_music(work) else _nearest(segment, _credits_music)
+    if music is not None:
+        composers = music.composers or ()
+        if _credits_words(work):
+            composers += music.writers or ()
+        else:
+            writers = music.writers or ()
+    words = (
+        None if _credits_words(work) or not _sung(segment) else _nearest(segment, _credits_words)
+    )
+    if words is not None:
+        lyricists = (words.lyricists or ()) + tuple(
+            artist for artist in words.writers or () if artist not in writers
+        )
+    return _Credits(composers, writers, lyricists)
 
 
 def _credits_music(node: Node) -> bool:
@@ -898,28 +959,25 @@ def _credits_words(node: Node) -> bool:
     return bool(node.lyricists or node.writers)
 
 
-def _nearest_credits(
-    segments: Iterable[Segment],
-    credits: Callable[[Node], bool],
-    artists: Callable[[Node], tuple[Artist, ...] | None],
-) -> tuple[Artist, ...]:
-    """The ``artists`` of each segment's nearest ancestor that ``credits`` its music or words.
+def _sung(segment: Segment) -> bool:
+    """Whether a performance has words: a language not NO_WORDS_LANGUAGE, and not instrumental."""
+    languages = segment.performed.languages or ()
+    has_words = any(language != NO_WORDS_LANGUAGE for language in languages)
+    return has_words and INSTRUMENTAL_ATTRIBUTE not in segment.attributes
 
-    Only for segments whose performed work doesn't credit it itself. Each
-    artist once, by ID, in the order of the segments: Schikaneder once for
-    a track of two numbers of "Die Zauberflöte" that credit no one. The
-    nearest ancestor can give no one: a verse of a song by its writer
-    takes the song's writer, and neither the composer nor the lyricist of
-    the musical the song is in, as they didn't write it.
-    """
+
+def _nearest(segment: Segment, credits: Callable[[Node], bool]) -> Node | None:
+    """The performed work's nearest ancestor that ``credits`` its music or words, if any."""
+    return next((node for node in reversed(segment.path[:-1]) if credits(node)), None)
+
+
+def _each_once(groups: Iterable[tuple[Artist, ...]]) -> tuple[Artist, ...]:
+    """Each artist once, by ID, in order: Schikaneder once for a track of two
+    numbers of "Die Zauberflöte" that credit no one."""
     result: dict[str, Artist] = {}
-    for segment in segments:
-        if credits(segment.performed):
-            continue
-        nearest = next((node for node in reversed(segment.path[:-1]) if credits(node)), None)
-        if nearest is not None:
-            for artist in artists(nearest) or ():
-                result.setdefault(artist.id, artist)
+    for artists in groups:
+        for artist in artists:
+            result.setdefault(artist.id, artist)
     return tuple(result.values())
 
 
@@ -982,31 +1040,6 @@ def apply_writer_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> No
     By name, as Picard writes no IDs for writers (see _add_artists_by_name).
     """
     _add_artists_by_name(metadata, "writer", "~writersort", inherited_writers(segments))
-
-
-def inherited_lyricists(segments: Sequence[Segment]) -> tuple[Artist, ...]:
-    """Librettists and lyricists of ancestor works, for performed works with words but no credit.
-
-    MusicBrainz often credits an opera's librettist to the opera and its
-    acts, but not to all of its numbers: "Die Zauberflöte: Akt II. „Tamino
-    mein! O welch Glück!”" credits no one, though the numbers around it
-    credit Emanuel Schikaneder. Each performed work that credits no one for
-    its words takes the librettists and lyricists of its nearest ancestor
-    that does (see _credits_words), but only when MusicBrainz gives it a
-    language, and one other than NO_WORDS_LANGUAGE: "Die Zauberflöte:
-    Ouvertüre" has no words, and neither does a performance marked
-    INSTRUMENTAL_ATTRIBUTE, for which Picard writes no lyricists either. A
-    work credited to writers credits its words already, and when the
-    nearest ancestor is credited to writers, its parts take no one (see
-    inherited_writers).
-    """
-
-    def sung(segment: Segment) -> bool:
-        languages = segment.performed.languages or ()
-        has_words = any(language != NO_WORDS_LANGUAGE for language in languages)
-        return has_words and INSTRUMENTAL_ATTRIBUTE not in segment.attributes
-
-    return _nearest_credits(filter(sung, segments), _credits_words, lambda node: node.lyricists)
 
 
 def apply_lyricist_tags(metadata: MetadataLike, segments: Sequence[Segment]) -> None:

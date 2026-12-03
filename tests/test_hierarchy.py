@@ -1725,6 +1725,68 @@ def test_works_crediting_their_music_inherit_no_writers(credit):
     assert inherited_writers(resolve(performed(verse), {"s": song}).segments) == ()
 
 
+LYRICIST = Artist("l", "Lyricist")
+
+
+def inherited(verse, works):
+    segments = resolve(performed(verse), works).segments
+    return {
+        "composers": inherited_composers(segments),
+        "writers": inherited_writers(segments),
+        "lyricists": inherited_lyricists(segments),
+    }
+
+
+def test_writers_of_a_song_write_the_words_of_a_verse_with_its_own_composer():
+    # The verse's composer wrote its music, so the song's writer wrote only
+    # its words
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work(
+        "v", "Song: Verse", parents=[link("s", "Song", 1)], composers=[MOZART], languages=["eng"]
+    )
+    assert inherited(verse, {"s": song}) == {
+        "composers": (),
+        "writers": (),
+        "lyricists": (SONGWRITER,),
+    }
+
+
+def test_writers_of_a_song_write_the_music_of_a_verse_with_its_own_lyricist():
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)], lyricists=[LYRICIST])
+    assert inherited(verse, {"s": song}) == {
+        "composers": (SONGWRITER,),
+        "writers": (),
+        "lyricists": (),
+    }
+
+
+def test_writers_write_the_words_of_a_song_crediting_only_its_composer():
+    # The song credits its music, which its verse takes, but not its
+    # words, which the show's writer wrote
+    show = work("t", "Show", writers=[SONGWRITER])
+    song = work("s", "Show: Song", parents=[link("t", "Show", 1)], composers=[MOZART])
+    verse = work("v", "Show: Song: Verse", parents=[link("s", "Show: Song", 1)], languages=["eng"])
+    assert inherited(verse, {"t": show, "s": song}) == {
+        "composers": (MOZART,),
+        "writers": (),
+        "lyricists": (SONGWRITER,),
+    }
+
+
+@pytest.mark.parametrize(
+    ("languages", "attributes"),
+    [([], []), (["zxx"], []), (["eng"], ["instrumental"])],
+)
+def test_writers_write_no_words_of_a_verse_without_words(languages, attributes):
+    song = work("s", "Song", writers=[SONGWRITER])
+    verse = work(
+        "v", "Song: Verse", parents=[link("s", "Song", 1)], composers=[MOZART], languages=languages
+    )
+    segments = resolve(performed(verse, attributes=attributes), {"s": song}).segments
+    assert inherited_lyricists(segments) == ()
+
+
 def test_apply_writer_tags_adds_to_picards():
     linked = work("l", "Other Song", writers=[Artist("o", "Other")])
     verse = work("v", "Song: Verse", parents=[link("s", "Song", 1)])
