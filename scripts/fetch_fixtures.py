@@ -60,10 +60,19 @@ WORKS = [
 # linked to them as partial. Each is fetched as a release would give it, and
 # the titles of its partial recordings are saved to tests/fixtures/titles/,
 # for tests/test_real_titles.py to read sections from. Liszt's sonata is also
-# the work of the tracks of A Liszt Recital.
+# the work of the tracks of A Liszt Recital. Till Eulenspiegel's titles add
+# catalogue numbers its title lacks ("op. 28: Epilog"), and Introduction et
+# allegro's title names its own sections. Most partial recordings of Boléro
+# and Bohemian Rhapsody are excerpts, live versions and medleys, whose
+# titles name no section ("Boléro (excerpt)", "Queen Medley: Bohemian
+# Rhapsody / Killer Queen").
 TITLE_WORKS = [
     "df6d181d-989e-3aa7-a1e5-63cfd6b9f048",  # Sonata for Piano in B minor, S. 178
     "d9d35627-5442-4bff-8a29-b1b67a3ab021",  # Sibelius: Sinfonia nro 7 C-duuri, op. 105
+    "a4c3bb91-929f-3daf-9b6b-171678700358",  # Till Eulenspiegels lustige Streiche
+    "d1f7dfed-b50b-4e9d-8a2f-c0220669a697",  # Introduction et allegro pour harpe, flûte, …
+    "487527b9-a525-33f4-b948-ea41b9a2672f",  # Boléro
+    "41c94a08-a551-3c86-bb17-d9a52e3a618b",  # Bohemian Rhapsody
 ]
 
 # The inc parameters Picard 3.0 uses for a release lookup with track

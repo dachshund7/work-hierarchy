@@ -97,8 +97,14 @@ timeout, which rate-limited lookups for a box set can exceed. When the pinned
   hand-built works (helpers `work()`, `link()`, `performed()`, and
   `FakeMetadata` from `support`).
 - `tests/test_real_titles.py`: the sections read from every title of every
-  partial recording of a few works with no parts, Liszt's Piano Sonata in B
-  minor, S. 178, and Sibelius's 7th, saved in `tests/fixtures/titles/`.
+  partial recording of a few works with no parts, saved in
+  `tests/fixtures/titles/`. Liszt's Piano Sonata in B minor, S. 178, and
+  Sibelius's 7th have sections titled in many ways. Till Eulenspiegel's
+  titles add catalogue numbers its title lacks, and Ravel's Introduction et
+  allegro's title names its sections. The partial recordings of Boléro and
+  Bohemian Rhapsody are mostly excerpts, live versions and medleys, whose
+  titles name none: they test the rules that keep such titles from naming a
+  section.
   `tests/real_titles.py` says which section each title names, judged by a
   reader rather than by the rules, and lists in `NOW` the titles the plugin
   reads wrongly today, with what it gives. A change to how titles are read

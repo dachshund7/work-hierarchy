@@ -469,6 +469,141 @@ SECTIONS = {
         "Symphony no. 7 in C, op. 105: Vivace - Presto - Adagio": "Vivace - Presto - Adagio",
         "Symphony no. 7 in C, op. 105: Vivacissimo": "Vivacissimo",
     },
+    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalogue number
+    "a4c3bb91-929f-3daf-9b6b-171678700358": {
+        "Till Eulenspiegel": None,
+        "Till Eulenspiegel lustige Streiche, op. 28: 4 bars before fig. 38 -": "4 bars before fig. 38",
+        "Till Eulenspiegel lustige Streiche, op. 28: Epilog. Doppelt so langsam": "Epilog. Doppelt so langsam",
+        "Till Eulenspiegel lustige Streiche, op. 28: Etwas gemütlicher -": "Etwas gemütlicher",
+        "Till Eulenspiegel lustige Streiche, op. 28: Gemächlich -": "Gemächlich",
+        "Till Eulenspiegel lustige Streiche, op. 28: Immer sehr lebhaft -": "Immer sehr lebhaft",
+        "Till Eulenspiegel's Merry Pranks: Introducing the Rogue": "Introducing the Rogue",
+        "Till Eulenspiegel's Merry Pranks: Sentence and execution": "Sentence and execution",
+        "Till Eulenspiegel's Merry Pranks: Till's Pranks": "Till's Pranks",
+        "Till Eulenspiegel's Merry Pranks: Till's Trial": "Till's Trial",
+        "Till Eulenspiegels (Rehearsal)": None,
+        "Till Eulenspiegels lustige Streiche (Till Eulenspiegel's Merry Pranks), tone poem for orchestra, op. 28 (TrV 171): Conclusion": "Conclusion",
+        "Till Eulenspiegels lustige Streiche Op. 28": None,
+        # The bar the track starts at
+        "Till Eulenspiegels lustige Streiche Op. 28, Bar 137": "Bar 137",
+        "Till Eulenspiegels lustige Streiche Op. 28, Bar 485": "Bar 485",
+        "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: I. Es war einmal ein Schalksnarr": "I. Es war einmal ein Schalksnarr",
+        "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: II. Tills Streiche": "II. Tills Streiche",
+        "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: III. Das Gericht": "III. Das Gericht",
+        "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: IV. Urteil und Hinrichtung": "IV. Urteil und Hinrichtung",
+        "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: V. Epilog": "V. Epilog",
+        "Till Eulenspiegels lustige Streiche, op. 28: Der Schelm wird vorgestellt": "Der Schelm wird vorgestellt",
+        "Till Eulenspiegels lustige Streiche, op. 28: Epilog": "Epilog",
+        "Till Eulenspiegels lustige Streiche, op. 28: Tills Prozess": "Tills Prozess",
+        "Till Eulenspiegels lustige Streiche, op. 28: Tills Streiche": "Tills Streiche",
+        "Till Eulenspiegels lustige Streiche, op. 28: Urteil und Hinrichtung": "Urteil und Hinrichtung",
+        "「ティル・オイレンシュピーゲルの愉快ないたずら」作品28": None,
+    },
+    # Ravel: Introduction et allegro pour harpe, flûte, clarinette et quatuor, a title that
+    # names its sections
+    "d1f7dfed-b50b-4e9d-8a2f-c0220669a697": {
+        "Introduction & Allegro for Harp, Flute, Clarinet & Orchestra: I. Introduction": "I. Introduction",
+        "Introduction & Allegro for Harp, Flute, Clarinet & Orchestra: II. Allegro": "II. Allegro",
+        "Introduction et Allegro for Harp, Flute, Clarinet and String Quartet: I. Introduction (attacca)": "I. Introduction (attacca)",
+        "Introduction et Allegro for Harp, Flute, Clarinet and String Quartet: II. Allegro": "II. Allegro",
+    },
+    # Ravel: Boléro, whose partial recordings are mostly excerpts, in film soundtracks too
+    "487527b9-a525-33f4-b948-ea41b9a2672f": {
+        "Ansermet and Ravel": None,
+        "Battue du Boléro": None,
+        "Bolero": None,
+        "Bolero (Adaptation Based on Maurice Ravel's Bolero)": None,
+        "Bolero (Ausschnitt)": None,
+        # Says which part, as "(excerpt)" doesn't
+        "Bolero (Finale)": ("(Finale)", "Finale"),
+        "Bolero (The London Symphony Orchestra)": None,
+        # Says where the rest is, not which part this is
+        "Bolero (concluded on side 2)": None,
+        "Bolero (conclusion)": ("(conclusion)", "conclusion"),
+        "Bolero (excerpt)": None,
+        "Bolero (extract)": None,
+        "Bolero (short version)": None,
+        "Bolero - Conclusion": "Conclusion",
+        "Bolero-Kurzfassung": None,
+        "Bolero: Part 1": "Part 1",
+        "Bolero: Part 2": "Part 2",
+        "Bolero: Part 3": "Part 3",
+        "Boléro": None,
+        "Boléro (Benny Goodman & His Orchestra)": None,
+        "Boléro (Extract)": None,
+        "Boléro (Extrait)": None,
+        "Boléro (Finale)": ("(Finale)", "Finale"),
+        "Boléro (conclusion)": ("(conclusion)", "conclusion"),
+        "Boléro (excerpt)": None,
+        "Boléro (extr.)": None,
+        "Boléro (extrait)": None,
+        "Boléro (finale)": ("(finale)", "finale"),
+        # The version after the dash, not a section
+        "Boléro - extrait": None,
+        "Boléro, M. 81 (excerpt)": None,
+        "Boléro, M. 81 [Excerpt]": None,
+        "Boléro, Op. 81": None,
+        "Boléro: Beginn": "Beginn",
+        "Boléro: I": "I",
+        "Boléro: II": "II",
+        "Boléro: III": "III",
+        "Boléro: IV": "IV",
+        "Boléro: IX": "IX",
+        "Boléro: Schluß": "Schluß",
+        "Boléro: Tempo di Boléro, moderato assai": "Tempo di Boléro, moderato assai",
+        "Boléro: V": "V",
+        "Boléro: VI": "VI",
+        "Boléro: VII": "VII",
+        "Boléro: VIII": "VIII",
+        "Boléro: X": "X",
+        "Boléro: XI": "XI",
+        "Boléro: XII": "XII",
+        "Boléro: XIII": "XIII",
+        "Boléro: XIV": "XIV",
+        "Boléro: XV": "XV",
+        "Boléro: XVI": "XVI",
+        "Boléro: XVII": "XVII",
+        "Boléro: XVIII": "XVIII",
+        "Cashback": None,
+        "HB 56 Themen aus dem Bolero": None,
+        # The film "10", then the work
+        "Ten - Bolero (short version)": None,
+        "Zehn - Die Traumfrau: Bolero": None,
+        "“10” (’79) – Bolero: Short Version": None,
+        "ボレロ（メンバー紹介） (live)": None,
+    },
+    # Queen: Bohemian Rhapsody, whose partial recordings are mostly in medleys and live sets
+    "41c94a08-a551-3c86-bb17-d9a52e3a618b": {
+        "Anniversary Medley Part 1": None,
+        "Best Friend / Bohemian Rhapsody / Killer Queen / Black Queen / Bohemian Rhapsody": None,
+        "Bohemian Rhapsody": None,
+        "Bohemian Rhapsody (operatic section – a cappella mix)": ("operatic section", "(operatic section – a cappella mix)", "operatic section – a cappella mix"),
+        # Played again, from whichever part
+        "Bohemian Rhapsody (reprise)": None,
+        "Bohemian Rhapsody (rock part)": ("(rock part)", "rock part"),
+        "Bohemian Rhapsody (tease)": None,
+        "Bohemian Rhapsody’ (extract)": None,
+        "Extracts From the Recording of “Bohemian Rhapsody”": None,
+        "Freddie Mercury Insert 1": None,
+        "In the Flesh? / Carry On Wayward Son / Bohemian Rhapsody / Lovin’ Touchin’ Squeezin’ / Cruise Control / Turn It On Again": None,
+        # The concert's intro, which is Bohemian Rhapsody
+        "Intro: Bohemian Rhapsody": None,
+        "Journey of Guitar Solo": None,
+        "Live Aid Rehearsal": None,
+        "March of the Black Queen": None,
+        "Marvin’s SFX - “Bohemian Rhapsody” (sample)": None,
+        "Medley + Sin saber nadar (piano)": None,
+        "Opening: Bohemian Rhapsody (stage intro)": None,
+        "Queen Medley": None,
+        "Queen Medley: Bohemian Rhapsody / Killer Queen / March of the Black Queen / Bohemian Rhapsody": None,
+        # Says which part of the work another work's track ends with
+        "Resurrection (Including Drum Solo, & End Part Of \"Bohemian Rhapsody\")": ("End Part", "End Part Of \"Bohemian Rhapsody\""),
+        "Resurrection / Drum Solo / 1812 Overture / Bohemian Rhapsody Reprise / Resurrection (reprise)": None,
+        "The 80's Retro Medley Part 2": None,
+        "Ultimate Musical Medley / Starlight Express / Total Eclipse of the Heart / Mamma Mia / Bohemian Rhapsody": None,
+        # The work's intro, after something MusicBrainz names in square brackets
+        "[A Night at the Opera] / Bohemian Rhapsody (intro)": ("(intro)", "intro"),
+    },
 }
 
 NOW = {
@@ -501,6 +636,33 @@ NOW = {
         "Symphony no. 7 in C major, op. 105. II. Un pochettino meno adagio – Vivacissimo – Adagio (1960)": None,
         "Symphony no. 7 in C major, op. 105. III. Allegro molto moderato (1960)": None,
         "Symphony no. 7 in C major, op. 105. IV. Vivace – Presto – Adagio (1960)": None,
+    },
+    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalogue number
+    "a4c3bb91-929f-3daf-9b6b-171678700358": {
+        # A comma after a catalogue number the work's title lacks, not read as a separator
+        "Till Eulenspiegels lustige Streiche Op. 28, Bar 137": None,
+        "Till Eulenspiegels lustige Streiche Op. 28, Bar 485": None,
+    },
+    # Ravel: Boléro, whose partial recordings are mostly excerpts, in film soundtracks too
+    "487527b9-a525-33f4-b948-ea41b9a2672f": {
+        # In brackets after the work's title, which names no section, as "(excerpt)" doesn't
+        "Bolero (Finale)": None,
+        "Bolero (conclusion)": None,
+        "Boléro (Finale)": None,
+        "Boléro (conclusion)": None,
+        "Boléro (finale)": None,
+        # The version after the separator, taken for a section
+        "Boléro - extrait": "extrait",
+        "“10” (’79) – Bolero: Short Version": "Short Version",
+    },
+    # Queen: Bohemian Rhapsody, whose partial recordings are mostly in medleys and live sets
+    "41c94a08-a551-3c86-bb17-d9a52e3a618b": {
+        # In brackets after the work's title, which names no section, as "(live)" doesn't
+        "Bohemian Rhapsody (operatic section – a cappella mix)": None,
+        "Bohemian Rhapsody (rock part)": None,
+        "[A Night at the Opera] / Bohemian Rhapsody (intro)": None,
+        # In brackets, in another work's title
+        "Resurrection (Including Drum Solo, & End Part Of \"Bohemian Rhapsody\")": None,
     },
 }
 # fmt: on
