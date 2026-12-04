@@ -1556,6 +1556,7 @@ def test_json_format():
                 "date": "1791",
             }
         ],
+        "writers": [],
         "arrangers": [],
         "disambiguation": "",
         "arrangement_of": None,
@@ -1740,12 +1741,12 @@ def test_keys_are_read_once_each():
     assert WorkInfo.from_json(node).keys == ("E-flat minor", "D-sharp minor")
 
 
-def test_composers_and_arrangers_are_unknown_for_works_not_looked_up():
+def test_composers_writers_and_arrangers_are_unknown_for_works_not_looked_up():
     segments = resolve(performances(recording("zauberfloete", 1, 2)), {}).segments
     # The path stops at the act, which is known only from the number's
     # relationship to it
     act, number = json.loads(to_json(segments))["segments"][0]["path"]
-    assert act["composers"] is None and act["arrangers"] is None
+    assert act["composers"] is None and act["writers"] is None and act["arrangers"] is None
     assert number["composers"] == [
         {
             "id": "b972f589-fb0e-474e-b64a-803b0364fa75",
@@ -1754,6 +1755,7 @@ def test_composers_and_arrangers_are_unknown_for_works_not_looked_up():
             "date": "1791",
         }
     ]
+    assert number["writers"] == []
     assert number["arrangers"] == []
 
 
@@ -1931,6 +1933,29 @@ def test_json_includes_arrangers():
     assert [composer["date"] for composer in chorale["composers"]] == ["1723"]
 
 
+def test_json_includes_writers():
+    # "High and Dry" credits no composer, but the five members of Radiohead
+    # as its writers
+    works = {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]}
+    segments = resolve(performed(ALL_WORKS[HIGH_AND_DRY]), works).segments
+    [song] = json.loads(to_json(segments))["segments"][0]["path"]
+    assert song["composers"] == []
+    assert sorted(writer["sort_name"] for writer in song["writers"]) == [
+        "Greenwood, Colin",
+        "Greenwood, Jonny",
+        "O’Brien, Ed",
+        "Selway, Philip",
+        "Yorke, Thom",
+    ]
+    # As composers are given, and without instruments
+    assert {
+        "id": "8ed2e0b3-aa4c-4e13-bec3-dc7393ed4d6b",
+        "name": "Thom Yorke",
+        "sort_name": "Yorke, Thom",
+        "date": None,
+    } in song["writers"]
+
+
 # Composers inherited from parent works
 
 MOZART = Artist("b972f589-fb0e-474e-b64a-803b0364fa75", "Wolfgang Amadeus Mozart")
@@ -2080,6 +2105,26 @@ def test_parts_of_works_credited_to_writers_inherit_their_writers():
         "writers": (SONGWRITER,),
         "lyricists": (),
     }
+
+
+def test_json_tells_works_credited_to_writers_from_works_crediting_no_one():
+    # Neither the song nor its verse has composers. The verse's music is by
+    # whoever a work above it credits, and the song's writers say that's the
+    # song, before the musical's composer is reached.
+    song = work("s", "Musical: Song", parents=[link("t", "Musical", 1)], writers=[SONGWRITER])
+    verse = work("v", "Musical: Song: Verse", parents=[link("s", "Musical: Song", 1)])
+    works = {"t": work("t", "Musical", composers=[MOZART]), "s": song}
+    segments = resolve(performed(verse), works).segments
+    path = json.loads(to_json(segments))["segments"][0]["path"]
+
+    def ids(artists):
+        return [artist["id"] for artist in artists]
+
+    assert [(ids(node["composers"]), ids(node["writers"])) for node in path] == [
+        ([MOZART.id], []),
+        ([], [SONGWRITER.id]),
+        ([], []),
+    ]
 
 
 @pytest.mark.parametrize(

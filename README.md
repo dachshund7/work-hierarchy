@@ -52,8 +52,9 @@ on both of these in **Options → Metadata**:
   stay as they are.
 
 The composers, writers and lyricists this plugin adds from parent works, and
-the composers and arrangers in its `work_hierarchy` tag, are named the same
-way as the ones Picard writes, so they all match whichever options are on.
+the composers, writers and arrangers in its `work_hierarchy` tag, are named
+the same way as the ones Picard writes, so they all match whichever options
+are on.
 
 ## Installing
 
@@ -398,6 +399,7 @@ A JSON object. Track 4 above:
               "date": null
             }
           ],
+          "writers": [],
           "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
@@ -426,6 +428,7 @@ A JSON object. Track 4 above:
               "date": null
             }
           ],
+          "writers": [],
           "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
@@ -459,6 +462,7 @@ A JSON object. Track 4 above:
               "date": null
             }
           ],
+          "writers": [],
           "arrangers": [],
           "disambiguation": "",
           "arrangement_of": null,
@@ -526,11 +530,24 @@ A JSON object. Track 4 above:
     works, while these are given for every level of the hierarchy, named as
     the composer tags are (see above), though never as credited. A part's
     `composers` are empty when MusicBrainz links the composer only to its
-    parent, even when the composer tags are inherited (see above).
+    parent, even when the composer tags are inherited (see above), and when
+    it credits its music to `writers` instead.
     - `date`: when they wrote the work, from the dates MusicBrainz gives
       the credit, written as `recordingdate` is: "1726/1731" for the
       Partita no. 1, BWV 825, "1791" for Die Zauberflöte. `null` when
       MusicBrainz gives none, which is often.
+  - `writers`: the artists credited as the work's writers, MusicBrainz's
+    credit for words and music together, which many songs have instead of
+    composers and lyricists: "High and Dry" has no `composers` and five
+    `writers`, the members of Radiohead. Each has `id`, `name`, `sort_name`
+    and `date`, as for `composers`; `null` if the work's own data couldn't
+    be looked up. Picard writes the performed works' writers to `writer` by
+    name, without IDs, so these are the only IDs the tags have for them. A
+    work with `writers` credits its music, as one with `composers` does:
+    the music of a part that has neither is by the `composers` and `writers`
+    of the nearest work above it that has either. A verse that credits no
+    one, in a song by its writer, is by the song's writer, and not by the
+    composer of the musical the song is in.
   - `arrangers`: the artists credited with arranging the work, as arranger,
     instrument arranger, orchestrator or vocal arranger, all of which
     Picard writes to `arranger` for the performed works; each with `id`,

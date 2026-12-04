@@ -274,6 +274,15 @@ def test_writer_is_inherited_from_the_parent_work(picard_env):
     }
     # Tracks with their own composer get no writer.
     assert tags(track(album, 1, 3), "writer") == {"writer": []}
+    # The work_hierarchy tag gives the opera and the act their writer, with
+    # the ID that Picard's writer tags lack. None of the three has a composer.
+    path = json.loads(track(album, 1, 2).metadata["work_hierarchy"])["segments"][0]["path"]
+    assert [node["composers"] for node in path] == [[], [], []]
+    assert [[writer["id"] for writer in node["writers"]] for node in path] == [
+        [MOZART_ID],
+        [MOZART_ID],
+        [],
+    ]
 
 
 def test_writer_of_the_music_alone_is_inherited_as_composer(picard_env):

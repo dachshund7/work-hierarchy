@@ -477,8 +477,11 @@ class Node:
     languages: tuple[str, ...] | None = None
     #: See WorkInfo.arrangers; None when the work was not looked up.
     arrangers: tuple[Artist, ...] | None = None
-    #: See WorkInfo.writers, used for the composer, writer and lyricist tags
-    #: but not in the JSON; None when the work was not looked up.
+    #: See WorkInfo.writers; None when the work was not looked up. In the
+    #: JSON as composers are: Picard writes no IDs for writers, and without
+    #: them a song credited to its writer can't be told from a work that
+    #: credits no one for its music, which takes the composers of a work
+    #: above it (see inherited_composers).
     writers: tuple[Artist, ...] | None = None
 
     def to_json(self) -> dict[str, Any]:
@@ -499,6 +502,9 @@ class Node:
             "composers": None
             if self.composers is None
             else [_artist_json(artist) for artist in self.composers],
+            "writers": None
+            if self.writers is None
+            else [_artist_json(artist) for artist in self.writers],
             "arrangers": None
             if self.arrangers is None
             else [
