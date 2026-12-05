@@ -57,16 +57,21 @@ WORKS = [
     "d729ebbf-c2d5-3193-a698-96ef50541fa6",  # Schübler-Choräle: Wachet auf, BWV 645
 ]
 
-# Works with no parts on MusicBrainz, whose recordings in several tracks are
-# linked to them as partial. Each is fetched as a release would give it, and
-# the titles of its partial recordings are saved to tests/fixtures/titles/,
-# for tests/test_real_titles.py to read sections from. Liszt's sonata is also
-# the work of the tracks of A Liszt Recital. Till Eulenspiegel's titles add
-# catalogue numbers its title lacks ("op. 28: Epilog"), and Introduction et
-# allegro's title names its own sections. Most partial recordings of Boléro
-# and Bohemian Rhapsody are excerpts, live versions and medleys, whose
-# titles name no section ("Boléro (excerpt)", "Queen Medley: Bohemian
-# Rhapsody / Killer Queen").
+# Works whose recordings in several tracks are linked to them as partial,
+# most with no parts on MusicBrainz. Each is fetched as the plugin looks it
+# up, with its aliases, and the titles of its partial recordings are saved
+# to tests/fixtures/titles/, for tests/test_real_titles.py to read sections
+# from. Liszt's sonata is also the work of the tracks of A Liszt Recital.
+# Till Eulenspiegel's titles add catalogue numbers its title lacks ("op. 28:
+# Epilog"), and Introduction et allegro's title names its own sections. Most
+# partial recordings of Boléro and Bohemian Rhapsody are excerpts, live
+# versions and medleys, whose titles name no section ("Boléro (excerpt)",
+# "Queen Medley: Bohemian Rhapsody / Killer Queen"). Those of An der schönen
+# blauen Donau, L'Apprenti sorcier and Le Sacre du printemps are often
+# titled in another language than the work, or for the film or compilation
+# they're from: "Der Zauberlehrling: Hilferufe", "Fantasia 2000: The
+# Sorcerer's Apprentice (excerpt)". Le Sacre has two parts, but some
+# recordings are linked to the whole work.
 TITLE_WORKS = [
     "df6d181d-989e-3aa7-a1e5-63cfd6b9f048",  # Sonata for Piano in B minor, S. 178
     "d9d35627-5442-4bff-8a29-b1b67a3ab021",  # Sibelius: Sinfonia nro 7 C-duuri, op. 105
@@ -74,6 +79,9 @@ TITLE_WORKS = [
     "d1f7dfed-b50b-4e9d-8a2f-c0220669a697",  # Introduction et allegro pour harpe, flûte, …
     "487527b9-a525-33f4-b948-ea41b9a2672f",  # Boléro
     "41c94a08-a551-3c86-bb17-d9a52e3a618b",  # Bohemian Rhapsody
+    "6763c20d-f2df-3347-8a0e-7abad42a5a56",  # An der schönen blauen Donau, op. 314
+    "39c69a8c-9279-320e-b90e-c3ff4217c293",  # L’Apprenti sorcier
+    "54dacada-b00c-34b6-bbbb-e89855c7219f",  # Le Sacre du printemps
 ]
 
 # The inc parameters Picard 3.0 uses for a release lookup with track
@@ -201,8 +209,10 @@ def main() -> None:
     titles_dir = FIXTURES / "titles"
     titles_dir.mkdir(exist_ok=True)
     for work_id in TITLE_WORKS:
-        work = get(f"work/{work_id}", ["work-rels", "artist-rels", "recording-rels"])
-        save(works_dir / f"{work_id}.json", trim(work))
+        work = get(f"work/{work_id}", ["work-rels", "artist-rels", "recording-rels", "aliases"])
+        # Only the aliases' names, which are all the plugin reads of them
+        aliases = [{"name": alias["name"]} for alias in work.get("aliases") or ()]
+        save(works_dir / f"{work_id}.json", {**trim(work), "aliases": aliases})
         save_titles(titles_dir / f"{work_id}.json", work)
         print(f"titles of {work['title']}")
 

@@ -7,7 +7,7 @@ S. 178: II. Andante sostenuto" is. The rules for reading those titles
 (see hierarchy._section) were each written for a few examples, and a rule
 that fixed some titles often broke others no one had tried.
 
-Here every title of every partial recording of a few such works, saved
+Here every title of every partial recording of a few works like it, saved
 under fixtures/titles/ by scripts/fetch_fixtures.py, is read as the plugin
 reads it and compared with the section real_titles.py says it names. A
 change to the rules fails the test with the real titles it fixes and the

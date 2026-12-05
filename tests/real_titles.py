@@ -604,6 +604,132 @@ SECTIONS = {
         # The work's intro, after something MusicBrainz names in square brackets
         "[A Night at the Opera] / Bohemian Rhapsody (intro)": ("(intro)", "intro"),
     },
+    # Strauss: An der schönen blauen Donau, op. 314, titled in German, its tracks in many
+    # languages, and in compilations and films
+    "6763c20d-f2df-3347-8a0e-7abad42a5a56": {
+        "'Blue Danube' Waltz (extract)": None,
+        # The film "2001", then the work
+        "2001: The Beautiful Blue Danube Waltz (excerpt)": None,
+        "An Der Schönen, Blauen Donau (On the Beautiful, Blue Danube) (excerpt)": None,
+        "An der blauen Donau": None,
+        "An der schönen blauen Donau (Auszug)": None,
+        "An der schönen blauen Donau op. 314 (Blue Danube Waltz) (excerpt)": None,
+        "An der schönen blauen Donau, op. 314 (excerpt)": None,
+        # "Walzer" says what the work is, before its catalogue number
+        "An der schönen, blauen Donau, Walzer, Op. 314 [Excerpt]": None,
+        "Blue Danube": None,
+        "Blue Danube Waltz": None,
+        "Blue Danube Waltz (excerpt)": None,
+        "Blue Danube Waltz (extract)": None,
+        "By the Beautiful Blue Danube (excerpt)": None,
+        "By the Beautiful Blue Danube, op. 314 (excerpt)": None,
+        "By the Beautiful, Blue Danube (extract)": None,
+        "Danube Waltz / Mulatschag": None,
+        "Der Walzerkönig": None,
+        "Ein Strauß Melodien": None,
+        "Eröffnungsansprache des Bürgermeisters / Donauwalzer": None,
+        "Excerpt From “On the Beautiful Blue Danube”": None,
+        "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": None,
+        "Le Beau Danube bleu (Extrait)": None,
+        "Le Beau Danube bleu (extr.)": None,
+        "Le Beau Danube bleu (extrait)": None,
+        "Le Beau Danube bleu, valse (excerpt)": None,
+        "Le Danube bleu": None,
+        "Le beau Danube bleu (valse)": None,
+        "Le beau Danube bleu, valse (extrait)": None,
+        "On the Beautiful Blue Danube": None,
+        "On the Beautiful Blue Danube Waltz": None,
+        "On the Beautiful Blue Danube, Waltz, op. 314 (extract)": None,
+        # The version after the separator, not a section
+        "On the Beautiful, Blue Danube: Excerpt": None,
+        "Servus Wien": None,
+        "Strauss & Co (Live)": None,
+        "The Beautiful Blue Danube Waltz, op. 314": None,
+        "The Blue Danube": None,
+        "The Blue Danube (excerpt)": None,
+        "The Blue Danube Waltz": None,
+        "The Highwayman’s Mask": None,
+        "Viennese Waltz Medley: Blue Danube / Vienna Blood / Gipsy Baron / Fledermaus / Vienna Bon-Bons / Tales From the Vienna Woods / Voices of Spring": None,
+        # A compilation's introduction, not the waltz's
+        "Viennese Waltzes: Introduction to the Music": None,
+        "Waltz: On the Beautiful Blue Danube (excerpt)": None,
+        "Wien - Medley": None,
+        "美しく青きドナウ": None,
+    },
+    # Dukas: L'Apprenti sorcier, titled in French, its tracks in German and English, and for
+    # the films it's in
+    "39c69a8c-9279-320e-b90e-c3ff4217c293": {
+        # The German title, then the passage, often quoting Goethe's poem
+        "Der Zauberlehrling: Ach, ich merk’ es! Wehe! wehe! …": "Ach, ich merk’ es! Wehe! wehe! …",
+        "Der Zauberlehrling: Auftritt des Meisters (Takt 876 – 927)": "Auftritt des Meisters (Takt 876 – 927)",
+        "Der Zauberlehrling: Besen beginnt zu laufen (Besenthema)": "Besen beginnt zu laufen (Besenthema)",
+        "Der Zauberlehrling: Besenthema (Takt 42 – 116)": "Besenthema (Takt 42 – 116)",
+        "Der Zauberlehrling: Dreimal vergeblicher Zauberspruch": "Dreimal vergeblicher Zauberspruch",
+        "Der Zauberlehrling: Einleitung (Motive: Wasser, Besen, Lehrling, Zauberspruch)": "Einleitung (Motive: Wasser, Besen, Lehrling, Zauberspruch)",
+        "Der Zauberlehrling: Einleitung und Beginn des Hauptsatzes (Takt 1 – 162)": "Einleitung und Beginn des Hauptsatzes (Takt 1 – 162)",
+        "Der Zauberlehrling: Hat der alte Hexenmeister": "Hat der alte Hexenmeister",
+        "Der Zauberlehrling: Hiebe mit dem Beil": "Hiebe mit dem Beil",
+        "Der Zauberlehrling: Hilferufe (Takt 695 – 735)": "Hilferufe (Takt 695 – 735)",
+        "Der Zauberlehrling: In die Ecke, Besen! Besen! ...": "In die Ecke, Besen! Besen! ...",
+        "Der Zauberlehrling: Lehrling freut sich über Erfolg (Lehrlingsthema)": "Lehrling freut sich über Erfolg (Lehrlingsthema)",
+        "Der Zauberlehrling: Lehrling ist Wassermassen hilflos ausgeliefert": "Lehrling ist Wassermassen hilflos ausgeliefert",
+        "Der Zauberlehrling: O, du Ausgeburt der Hölle!": "O, du Ausgeburt der Hölle!",
+        "Der Zauberlehrling: Seht, er läuft zum Ufer nieder …": "Seht, er läuft zum Ufer nieder …",
+        "Der Zauberlehrling: Und nun komm, du alter Besen! …": "Und nun komm, du alter Besen! …",
+        "Der Zauberlehrling: Und sie laufen! Naß und nässer …": "Und sie laufen! Naß und nässer …",
+        "Der Zauberlehrling: Verdopplung des Besens (Takt 621 ‐710)": "Verdopplung des Besens (Takt 621 ‐710)",
+        "Der Zauberlehrling: Wahrlich, brav getroffen! …": "Wahrlich, brav getroffen! …",
+        "Der Zauberlehrling: Wassergüsse (Takt 488 – 519)": "Wassergüsse (Takt 488 – 519)",
+        "Der Zauberlehrling: Wehe! wehe! Beide Teile …": "Wehe! wehe! Beide Teile …",
+        "Der Zauberlehrling: Zauberspruch (Hexenmeister)": "Zauberspruch (Hexenmeister)",
+        "Der Zauberlehrling: Zerspaltung des Besens (Takt 582 – 619)": "Zerspaltung des Besens (Takt 582 – 619)",
+        "Der Zauberlehrling: Zwei Besenhälften erheben sich": "Zwei Besenhälften erheben sich",
+        "Extract from The Sorcerer's Apprentice": None,
+        # The film, then the work
+        "Fantasia 2000: The Sorcerer's Apprentice (excerpt)": None,
+        "Fantasia: L'Apprenti sorcier": None,
+        "L'Apprenti Sorcier": None,
+        "L'Apprenti Sorcier (extrait)": None,
+        "L'Apprenti sorcier (extract)": None,
+        "L'apprendista stregone (edit)": None,
+        "L'apprenti sorcier (trait d'orchestre)": None,
+        "L’Apprenti sorcier": None,
+        "Sorcerer's Apprentice": None,
+        "Sorcerer's Apprentice (excerpt)": None,
+        "The Sorcerer's Apprentice": None,
+        "The Sorcerer's Apprentice (Theme From 'Fantasia')": None,
+        "The Sorcerer's Apprentice (excerpt)": None,
+        "The Sorcerer's Apprentice (extract)": None,
+        "The Sorcerer's Apprentice, extract": None,
+        # A rehearsal, each track named by what's said in it
+        "The Sorcerer's Apprentice: \"Fangen wir an\"": "\"Fangen wir an\"",
+        "The Sorcerer's Apprentice: \"Gelungen meint er, ist er gestorben\"": "\"Gelungen meint er, ist er gestorben\"",
+        "The Sorcerer's Apprentice: \"Mit diesem Crescendo, mit diesem Holzcrescendo\"": "\"Mit diesem Crescendo, mit diesem Holzcrescendo\"",
+        "The Sorcerer's Apprentice: \"Moment, bitte seid's so gut\"": "\"Moment, bitte seid's so gut\"",
+        "The Sorcerer's Apprentice: \"Nein, da bitte sich nicht an den Anfang erinnern!\"": "\"Nein, da bitte sich nicht an den Anfang erinnern!\"",
+        "The Sorcerer’s Apprentice": None,
+        "The Sorcerer’s Apprentice (Excerpt)": None,
+        "The Sorcerer’s Apprentice (excerpt)": None,
+        "The Sorcerer’s Apprentice (extract)": None,
+        "The Sorceror's Apprentice": None,
+    },
+    # Stravinsky: Le Sacre du printemps, partial recordings of the whole work, which has
+    # two parts
+    "54dacada-b00c-34b6-bbbb-e89855c7219f": {
+        "Ansermet and Stravinsky": None,
+        "Le Sacre du Printemps (The Rite of Spring), Ballet in 2 Parts for Orchestra Unspecified Excerpt": None,
+        "Le Sacre du Printemps: Beginning": "Beginning",
+        "Le Sacre du printemps": None,
+        "Le Sacre du printemps (excerpt)": None,
+        "Le Sacre du printemps (trait d'orchestre)": None,
+        # A compilation, then the works in the track
+        "Masters of Mystique: The Dawn of Modern Music: Jeux / Petrouchka / Transfigured Night / The Rite of Spring": None,
+        "The Fall and Rise: Sun King / The Rite of Spring / Exit Music (For a Film) / Welcome to the Machine / Time After Time": None,
+        "The Rite of Spring": None,
+        "The re:Rite of Spring": None,
+        # Another work's track
+        "Violent Delights: A Rose and Its Thorns": None,
+    },
 }
 
 NOW = {
@@ -657,6 +783,42 @@ NOW = {
         "[A Night at the Opera] / Bohemian Rhapsody (intro)": None,
         # In brackets, in another work's title
         "Resurrection (Including Drum Solo, & End Part Of \"Bohemian Rhapsody\")": None,
+    },
+    # Strauss: An der schönen blauen Donau, op. 314, titled in German, its tracks in many
+    # languages, and in compilations and films
+    "6763c20d-f2df-3347-8a0e-7abad42a5a56": {
+        # A film or compilation before the separator, taken for the work's title in
+        # another language, and the work after it for a section
+        "2001: The Beautiful Blue Danube Waltz (excerpt)": "The Beautiful Blue Danube Waltz (excerpt)",
+        "Waltz: On the Beautiful Blue Danube (excerpt)": "On the Beautiful Blue Danube (excerpt)",
+        # The same, with the works of a medley after the separator
+        "Viennese Waltz Medley: Blue Danube / Vienna Blood / Gipsy Baron / Fledermaus / Vienna Bon-Bons / Tales From the Vienna Woods / Voices of Spring": "Blue Danube / Vienna Blood / Gipsy Baron / Fledermaus / Vienna Bon-Bons / Tales From the Vienna Woods / Voices of Spring",
+        # The same, with what the track is after the separator
+        "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
+        "Viennese Waltzes: Introduction to the Music": "Introduction to the Music",
+        "Wien - Medley": "Medley",
+        # A word that says what the work is, after its title and a comma, then its
+        # catalogue number
+        "An der schönen, blauen Donau, Walzer, Op. 314 [Excerpt]": "Walzer, Op. 314 [Excerpt]",
+        # The version after the separator, taken for a section
+        "On the Beautiful, Blue Danube: Excerpt": "Excerpt",
+    },
+    # Dukas: L'Apprenti sorcier, titled in French, its tracks in German and English, and for
+    # the films it's in
+    "39c69a8c-9279-320e-b90e-c3ff4217c293": {
+        # A film before the separator, taken for the work's title in another language,
+        # and the work after it for a section
+        "Fantasia 2000: The Sorcerer's Apprentice (excerpt)": "The Sorcerer's Apprentice (excerpt)",
+    },
+    # Stravinsky: Le Sacre du printemps, partial recordings of the whole work, which has
+    # two parts
+    "54dacada-b00c-34b6-bbbb-e89855c7219f": {
+        # A compilation before the separator, taken for the work's title in another
+        # language, and the works of the track after it for a section
+        "Masters of Mystique: The Dawn of Modern Music: Jeux / Petrouchka / Transfigured Night / The Rite of Spring": "The Dawn of Modern Music: Jeux / Petrouchka / Transfigured Night / The Rite of Spring",
+        "The Fall and Rise: Sun King / The Rite of Spring / Exit Music (For a Film) / Welcome to the Machine / Time After Time": "Sun King / The Rite of Spring / Exit Music (For a Film) / Welcome to the Machine / Time After Time",
+        # The same, with another work's track after the separator
+        "Violent Delights: A Rose and Its Thorns": "A Rose and Its Thorns",
     },
 }
 # fmt: on
