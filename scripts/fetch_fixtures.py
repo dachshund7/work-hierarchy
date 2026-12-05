@@ -7,6 +7,7 @@ under tests/fixtures/, without the parts neither Picard nor the plugin needs.
     uv run scripts/fetch_fixtures.py
 """
 
+import http.client
 import importlib.util
 import json
 import sys
@@ -101,10 +102,11 @@ def get(path: str, inc: list[str]) -> dict:
         try:
             with urllib.request.urlopen(request) as response:
                 return json.load(response)
-        except OSError as error:
+        except (OSError, http.client.HTTPException) as error:
             # When MusicBrainz is busy it answers 503, or drops the
-            # connection: a URLError or a ConnectionError. Both, like an
-            # HTTPError, are an OSError.
+            # connection: a URLError or a ConnectionError, which like an
+            # HTTPError are an OSError, or, partway through the answer, an
+            # IncompleteRead, which is an HTTPException.
             refused = isinstance(error, urllib.error.HTTPError) and error.code != 503
             if refused or attempt == 4:
                 raise
