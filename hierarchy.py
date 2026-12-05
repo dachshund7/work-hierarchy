@@ -1522,7 +1522,7 @@ def _without_catalogue_numbers(name: str) -> str:
             rest = ""
         elif following[:1] and following[0] in _SEPARATORS:
             rest = _LEADING_SEPARATORS_RE.sub("", following)
-        elif after.lstrip()[:1] in _OPENING_BRACKETS:
+        elif after.lstrip().startswith(tuple(_OPENING_BRACKETS)):
             after_brackets = _after_brackets(after)
             if after_brackets.startswith(": "):
                 rest = after_brackets[len(": ") :].strip()
@@ -1540,7 +1540,7 @@ def _without_catalogue_numbers(name: str) -> str:
 
 def _after_brackets(text: str) -> str:
     """A text without any bracketed groups it starts with, or "" if one isn't closed."""
-    while text.lstrip()[:1] in _OPENING_BRACKETS:
+    while text.lstrip().startswith(tuple(_OPENING_BRACKETS)):
         depth = 0
         for i, char in enumerate(text):
             if char in _OPENING_BRACKETS:
