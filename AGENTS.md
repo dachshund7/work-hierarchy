@@ -146,6 +146,16 @@ written for a made-up title has tended to break real ones. Check a change
 to it against `tests/test_real_titles.py`, and prefer naming no section to
 naming a wrong one.
 
+The same goes for reviews. A finding about how titles are read needs a
+real title: one in `tests/fixtures/titles/`, or a recording's title on
+MusicBrainz. A title made up to test a rule, such as "I: Allegro / Adagio"
+for Till Eulenspiegel, isn't a finding, however wrong its section: every
+rule that reads titles by their shape has such counterexamples, and fixing
+them one review at a time has only moved the errors around. A fix must
+read some real title better and none worse, where naming no section is
+better than naming a wrong one. A title that gets no section though it
+names one is a miss, the cost of that preference, not a bug.
+
 ## Conventions
 
 - **No settings.** The plugin deliberately has no options: the tags are meant
