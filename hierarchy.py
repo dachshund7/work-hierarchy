@@ -1376,9 +1376,10 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     a part of the performed work's parent would be (see display_name), giving
     "Ia. Overture – Adagio". A title in another language, not starting with
     the parent's, is read as "<Work>: <Part>" or "<Work> - <Part>" (see
-    _without_work). A track of several works, such as the end of the
-    Ouverture and the Bourrée after it, is titled for all of them, so its
-    title names no part of any one.
+    _without_work), with the parent's aliases, which it has from the lookup
+    that found its own parent. A track of several works, such as the end of
+    the Ouverture and the Bourrée after it, is titled for all of them, so
+    its title names no part of any one.
 
     When the performed work is the work, the title is read against the
     work's own title instead (see _section): Liszt's "Sonata for Piano in B
@@ -1394,19 +1395,32 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
         excerpt = _section(recording_title, segment.performed)
     else:
         performed = segment.performed
-        parent = segment.path[-2].title
-        excerpt = _excerpt(recording_title, parent, performed.position, performed.name)
+        parent = segment.path[-2]
+        excerpt = _excerpt(
+            recording_title,
+            parent.title,
+            performed.position,
+            performed.name,
+            parent.aliases or (),
+        )
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
 
 
-def _excerpt(title: str, parent: str, position: int | None, name: str) -> str | None:
+def _excerpt(
+    title: str,
+    parent: str,
+    position: int | None,
+    name: str,
+    aliases: Sequence[str] = (),
+) -> str | None:
     """The name a recording's title gives part of a part, or None if it's the part's own name.
 
     The part is given by its parent's title, its position in the parent and
-    its name, as display_name gives it. None too if the title names only
-    the parent, or another work after a "/" or ";".
+    its name, as display_name gives it, and the parent's ``aliases`` if it
+    was looked up (see _without_work). None too if the title names only the
+    parent, or another work after a "/" or ";".
     """
-    excerpt, whole = _part_after_work(title, parent)
+    excerpt, whole = _part_after_work(title, parent, aliases)
     if not excerpt:
         return None
     excerpt, _, _ = _without_numeral(excerpt, position)
@@ -1429,16 +1443,20 @@ def _section(title: str, work: Node) -> str | None:
     has no word of its own but those of catalogue numbers. After a comma,
     such a number is the work's before a section too (see
     _without_catalogue_numbers): "Till Eulenspiegels lustige Streiche, op.
-    28: Epilog" names the "Epilog".
+    28: Epilog" names the "Epilog". At the end, but for brackets, it's the
+    work's too, with any words before it: "An der schönen, blauen Donau,
+    Walzer, Op. 314 [Excerpt]" names none.
     After the whole of the work's title, any other word names a section,
     though the title has it too: "Introduction and Allegro: Allegro" names
     the Allegro.
 
     A title that doesn't start with the work's is read from where it
     quotes it, or as "<Work>: <Section>" (see _without_work), but not when
-    it's the work that follows the separator: "Liszt: Piano Sonata in B
-    minor". The work can be followed by a section there too ("Liszt:
-    Sonata for Piano in B minor, S. 178: Andante sostenuto").
+    it's the work that follows the separator, by its title or one of its
+    aliases: "Liszt: Piano Sonata in B minor", "Fantasia 2000: The
+    Sorcerer's Apprentice (excerpt)". The work can be followed by a section
+    there too ("Liszt: Sonata for Piano in B minor, S. 178: Andante
+    sostenuto").
 
     Wherever the work's title is, what follows it after a "/" or ";" is
     another work: "Michelle" in "Yesterday / Michelle", or "Hey Jude" in
@@ -1447,7 +1465,7 @@ def _section(title: str, work: Node) -> str | None:
     minor, S. 178: [Recapitulation]", though "Yesterday: (live)" then names
     the version "(live)".
     """
-    name, whole = _part_after_work(title, work.title)
+    name, whole = _part_after_work(title, work.title, work.aliases or ())
     return name if _names_a_part(name, work.name, work.title, whole) else None
 
 
@@ -1465,21 +1483,22 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
     return bool(name and name != own_name and not _names_only(name, "" if whole else work_title))
 
 
-def _part_after_work(title: str, work_title: str) -> tuple[str, bool]:
+def _part_after_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> tuple[str, bool]:
     """What a recording's title names after a work's title, and whether it quoted the whole title.
 
     Strips any trailing continuation dash and, when a comma ends the work's
     title, any leading catalogue numbers the work's title lacks (see
     _without_catalogue_numbers). Returns ("", False) if the title is the
-    work's own, can't be read as naming a part of it (see _without_work),
-    or introduces another work with a "/" or ";".
+    work's own, can't be read as naming a part of it (see _without_work,
+    which reads ``aliases`` too), or introduces another work with a "/" or
+    ";".
     """
     title = _without_continuation(title.strip())
     if _fold(title) == _fold(work_title):
         return "", False
     end, whole = _parent_prefix(title, work_title)
     if not end:
-        title = _without_work(title, work_title)
+        title = _without_work(title, work_title, aliases)
         if not title:
             return "", False
         end, whole = _parent_prefix(title, work_title)
@@ -1508,12 +1527,20 @@ def _without_catalogue_numbers(name: str) -> str:
     title. Nor of "M. 81 (live) - 2009 Remaster" or "M. 81 (live) – 2009
     Remaster", with a dash after a bracket, nor of "M. 81 / La Valse": what
     follows a "/" or ";" is another work, after the numbers as after the
-    title.
+    title. Nor of "Walzer, Op. 314 [Excerpt]", after "An der schönen,
+    blauen Donau": numbers at the end, but for brackets, are the work's
+    too, and close its title, so the words before them are part of it.
+    Unless the text starts with the work's numbers: its title ends there,
+    and numbers at the end are the section's. "op. 28: Epilog, m. 600–657"
+    is "Epilog, m. 600–657", its bars, though "m." is also Marnat's
+    catalogue of Ravel.
     """
     rest = name
+    numbered = False
     for match in _WORD_RE.finditer(name):
         if not _is_catalogue_numbers(name[: match.end()]):
             continue
+        numbered = True
         after = name[match.end() :]
         following = _BEFORE_SEPARATOR_RE.sub("", after)
         if following.startswith(_LIST_SEPARATORS):
@@ -1535,7 +1562,18 @@ def _without_catalogue_numbers(name: str) -> str:
                 rest = ""
         elif not _WORD_RE.search(after):
             rest = ""
+    if not numbered and _ends_with_catalogue_numbers(name):
+        return ""
     return rest
+
+
+def _ends_with_catalogue_numbers(text: str) -> bool:
+    """Whether a text ends with catalogue numbers after a comma, but for what's in brackets.
+
+    As "Walzer, Op. 314 [Excerpt]" does.
+    """
+    head, comma, tail = _outside_brackets(text).rpartition(",")
+    return bool(comma and _WORD_RE.search(head)) and _is_catalogue_numbers(tail)
 
 
 def _after_brackets(text: str) -> str:
@@ -1574,7 +1612,7 @@ def _names_only(name: str, work_title: str) -> bool:
     )
 
 
-def _without_work(title: str, work_title: str) -> str:
+def _without_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> str:
     """A title read as "<Work>: <Part>" or "<Work> - <Part>", without the work.
 
     For a title that doesn't start with the work's title as MusicBrainz
@@ -1582,7 +1620,12 @@ def _without_work(title: str, work_title: str) -> str:
     another way ("Klaviersonate h-Moll - Andante sostenuto"), or for the
     composer, when the work's title comes straight after it ("Liszt: Sonata
     for Piano in B minor, S. 178: Andante sostenuto"): then it's still
-    there for the caller to remove.
+    there for the caller to remove. The work's other names on MusicBrainz,
+    ``aliases``, which a work performed whole and the parent of a part
+    performed have once they're looked up, say more of what is the work:
+    in "Fantasia 2000: The Sorcerer's Apprentice (excerpt)", "L'Apprenti
+    sorcier" follows the separator by its English name, rather than a
+    section of it.
 
     A title that quotes the work's after words of its own in another order
     (see _quoting) needs no separator to be found: "Piano Sonata in B minor
@@ -1611,14 +1654,32 @@ def _without_work(title: str, work_title: str) -> str:
       Michelle: Live" for "Michelle".
     - what follows the separator is the work's title, whatever it has in
       brackets (see _is_title): "Opening: Bohemian Rhapsody (stage intro)"
-      or "Ten - Bolero (short version)".
+      or "Ten - Bolero (short version)". Or one of its aliases: "Fantasia
+      2000: The Sorcerer's Apprentice (excerpt)", or "Dukas: The Sorcerer's
+      Apprentice: Part 1", with another separator after it (see
+      _starts_with_name). The work's own title there is read as "<Work>:
+      <Part>" instead, but only the work's title is taken off the front of
+      a section, and an alias would be left in it. But not the alias
+      before the separator, if it's one: after it, as after the work's own
+      title, its words name a section, as "Till's Pranks" in "Till
+      Eulenspiegel's Merry Pranks: Till's Pranks".
+    - what follows the separator is a list, with a ";" or spaced "/", and
+      what's before it isn't the work's title or one of its aliases (see
+      _is_name_of). The list is the works of a medley, as in "Viennese
+      Waltz Medley: Blue Danube / Vienna Blood / …", for "An der schönen
+      blauen Donau, op. 314". After the work, it's the tempos of a section:
+      "Symphony no. 7 in C, op. 105: II. Vivacissimo; Adagio" names
+      "II. Vivacissimo; Adagio" of Sibelius's "Sinfonia nro 7 C-duuri, op.
+      105", which has the alias "Symphony no. 7 in C major, op. 105".
     - what follows the separator is only in brackets (see _only_brackets),
       as in "Beatles - (live)" or "Beatles - (Yesterday: Live at Shea
       Stadium)". With nothing but the separator to say where the work's
       title ends, it says something of the track, not which part it is.
       After the work's own title it does name a part (see _names_a_part).
-    - the work's title only comes further on (see _has_further_on): what
-      follows the separator isn't all part of the work.
+    - the work's title or an alias only comes further on (see
+      _has_further_on): what follows the separator isn't all part of the
+      work, as in "2001: The Beautiful Blue Danube Waltz (excerpt)", with
+      the alias "Blue Danube Waltz".
     """
     quoting = _quoting(title, work_title)
     if quoting:
@@ -1640,8 +1701,20 @@ def _without_work(title: str, work_title: str) -> str:
         ):
             return ""
     if _quoting(rest, work_title) or _starts_with_title_before_bracket(rest, work_title):
-        return _without_work(rest, work_title)
-    named = _only_brackets(rest) or _is_title(rest, work_title) or _has_further_on(rest, work_title)
+        return _without_work(rest, work_title, aliases)
+    # The aliases that what's before the separator is, shortened or not
+    named_before = [alias for alias in aliases if _is_name_of(before, alias)]
+    if (
+        not named_before
+        and not _is_name_of(before, work_title)
+        and _LIST_SEPARATOR_RE.search(_outside_brackets(rest))
+    ):
+        return ""
+    names = [work_title, *(alias for alias in aliases if alias not in named_before)]
+    named = _only_brackets(rest) or any(
+        _is_title(rest, name) or _starts_with_name(rest, name) or _has_further_on(rest, name)
+        for name in names
+    )
     return "" if named else rest
 
 
@@ -1737,6 +1810,21 @@ def _is_title(text: str, work_title: str) -> bool:
     )
 
 
+def _is_name_of(text: str, name: str) -> bool:
+    """Whether a text is a work's title or another name of it, shortened or not.
+
+    As _is_title reads it, but a single word of a longer name isn't one,
+    as "I. Prelude" isn't taken to quote "Prelude and Fugue in C major, BWV
+    846" (see _has_further_on). In a medley's "Strauss: Wiener Blut /
+    Kaiserwalzer / Rosen aus dem Süden", "Strauss" is the composer, not the
+    alias "Strauss - Blue Danube Waltz" of "An der schönen blauen Donau,
+    op. 314".
+    """
+    return _is_title(text, name) and (
+        len(_folded_words(name)) == 1 or len(_folded_words(_outside_brackets(text))) >= 2
+    )
+
+
 def _outside_brackets(text: str) -> str:
     """A text without what it has in brackets: "Boléro " for "Boléro (short version)"."""
     return "".join(
@@ -1755,6 +1843,19 @@ def _only_brackets(text: str) -> bool:
     (see _without_work).
     """
     return not _WORD_RE.search(_outside_brackets(text))
+
+
+def _starts_with_name(text: str, name: str) -> bool:
+    """Whether a text starts with a work's name, whole or shortened, before a separator.
+
+    As a part's title quotes its parent's (see _parent_prefix): "The
+    Sorcerer's Apprentice - Excerpt" starts with the alias "The Sorcerer's
+    Apprentice" of "L'Apprenti sorcier". A single word of a longer name
+    doesn't count, as it doesn't further on (see _has_further_on): "Blue -
+    Excerpt" doesn't start with "Blue Danube Waltz".
+    """
+    end, whole = _parent_prefix(text, name)
+    return bool(end) and (whole or len(_WORD_RE.findall(text[:end])) >= 2)
 
 
 def _has_further_on(text: str, work_title: str) -> bool:

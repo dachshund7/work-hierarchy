@@ -924,6 +924,11 @@ def fireworks_movement(title, attributes=("partial",)):
         ("Handel: Royal Fireworks Music - Overture - Adagio", "Overture - Adagio"),
         # Only in brackets after the work's title and the separator
         ("Music for the Royal Fireworks: (Adagio)", "(Adagio)"),
+        # A list after the work's title, which is the tempos of the part
+        (
+            "Music for the Royal Fireworks, HWV 351: Ia. Overture – Adagio / Allegro",
+            "Ia. Overture – Adagio / Allegro",
+        ),
     ],
 )
 def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
@@ -950,10 +955,26 @@ def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
         # Only brackets after a separator that only a guess takes for the
         # end of the work's title
         "Handel - (excerpt)",
+        # A list after it, which may be the works of a medley, when neither
+        # the work's title nor an alias says it's the work
+        "Feuerwerksmusik: Ouvertüre / Allegro",
     ],
 )
 def test_titles_naming_no_part_of_the_movement(title):
     assert fireworks_movement(title) == ("Ouverture", None)
+
+
+def test_part_of_a_movement_is_named_after_an_alias_of_its_work():
+    # The work above the movement is looked up to find its own parent, so it
+    # has its aliases: after one, a list is the tempos of the part, as after
+    # the work's title
+    fireworks = dataclasses.replace(FIREWORKS, aliases=("Feuerwerksmusik",))
+    for title, excerpt in [
+        ("Feuerwerksmusik: Ouvertüre / Allegro", "Ouvertüre / Allegro"),
+        ("Feuerwerksmusik: Ouvertüre – Adagio; Allegro", "Ouvertüre – Adagio; Allegro"),
+    ]:
+        metadata = tagged(OUVERTURE, title, {"hwv351": fireworks})
+        assert (metadata["movement"], first_excerpt(metadata)) == (excerpt, excerpt)
 
 
 def test_shortened_work_title_names_no_part_of_a_movement():
@@ -1171,6 +1192,13 @@ def test_sections_after_the_whole_title_may_repeat_its_words(work_title, section
             "Till Eulenspiegels lustige Streiche, op. 28, TrV 171: II. Tills Streiche",
             "II. Tills Streiche",
         ),
+        # Numbers at the end are the section's after the work's: the bars,
+        # though "m." is also Marnat's catalogue of Ravel
+        (
+            "Till Eulenspiegels lustige Streiche",
+            "Till Eulenspiegels lustige Streiche, op. 28: Epilog, m. 600–657",
+            "Epilog, m. 600–657",
+        ),
         # A lettered part after ": " stays intact, not read as a catalogue number
         ("Symphony", "Symphony: B. 1. Allegro", "B. 1. Allegro"),
         # After a shortened form of the work's title
@@ -1306,6 +1334,11 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         # Only brackets after a catalogue number the work's title lacks
         ("Boléro", "Boléro, M. 81 (excerpt)"),
         ("Boléro", "Boléro, M. 81 [Excerpt]"),
+        # or after words before it, which are part of the work's title
+        (
+            "An der schönen blauen Donau, op. 314",
+            "An der schönen, blauen Donau, Walzer, Op. 314 [Excerpt]",
+        ),
         # or after a separator that only a guess takes for the end of the
         # work's title
         ("Yesterday", "Beatles - (live)"),
@@ -1351,12 +1384,107 @@ def test_titles_naming_only_the_work_name_no_section(work_title, title):
         ),
         ("Michelle", "Yesterday / Michelle - Live"),
         ("Michelle", "Yesterday / Michelle: Live"),
+        # A list after the separator, when what's before it isn't the work:
+        # the works of a medley
+        (
+            "An der schönen blauen Donau, op. 314",
+            "Viennese Waltz Medley: Blue Danube / Vienna Blood / Gipsy Baron",
+        ),
+        (
+            "Le Sacre du printemps",
+            "The Fall and Rise: Sun King / The Rite of Spring / Exit Music (For a Film)",
+        ),
+        # or the tempos of a section, after the work by a name MusicBrainz
+        # doesn't give it (see test_sections_named_after_another_name_of_the_work)
+        (
+            "Sinfonia nro 7 C-duuri, op. 105",
+            "Symphony no. 7 in C, op. 105: II. Vivacissimo; Adagio",
+        ),
     ],
 )
 def test_titles_naming_more_than_the_work_and_a_section_name_no_section(work_title, title):
     metadata = tagged(work("w", work_title), title)
     assert "movement" in metadata.deleted
     assert first_excerpt(metadata) is None
+
+
+def with_aliases(title, *aliases):
+    """A work with other names on MusicBrainz, as when it's performed whole and looked up."""
+    return dataclasses.replace(work("w", title), aliases=aliases)
+
+
+DANUBE = with_aliases(
+    "An der schönen blauen Donau, op. 314",
+    "On the Beautiful Blue Danube",
+    "Blue Danube Waltz",
+    "Waltz No. 1 (Blue Danube Op. 314)",
+    "Strauss - Blue Danube Waltz",
+)
+SORCERER = with_aliases("L’Apprenti sorcier", "The Sorcerer's Apprentice")
+
+
+@pytest.mark.parametrize(
+    ("node", "title"),
+    [
+        # A film, then the work by one of its other names
+        (SORCERER, "Fantasia 2000: The Sorcerer's Apprentice (excerpt)"),
+        (DANUBE, "2001: The Beautiful Blue Danube Waltz (excerpt)"),
+        # The work by one of its other names, then another separator: only
+        # the work's own title is taken off the front of a section
+        (SORCERER, "Fantasia 2000: The Sorcerer's Apprentice - Excerpt"),
+        (SORCERER, "Dukas: The Sorcerer's Apprentice: Part 1"),
+        # A medley starting with the work by a name shortened from an alias,
+        # after a word that starts another alias
+        (DANUBE, "Waltz: Blue Danube / Vienna Blood / Gipsy Baron"),
+        # The work by one of its other names, after another shortened to a
+        # word: only that name's words would name a section after it
+        (DANUBE, "Waltz: On the Beautiful Blue Danube (excerpt)"),
+        # A single word of a longer name before the separator isn't the
+        # work: the composer, before a medley that doesn't name it
+        (DANUBE, "Strauss: Wiener Blut / Kaiserwalzer / Rosen aus dem Süden"),
+    ],
+)
+def test_titles_naming_the_work_by_another_name_name_no_section(node, title):
+    metadata = tagged(node, title)
+    assert "movement" in metadata.deleted
+    assert first_excerpt(metadata) is None
+
+
+@pytest.mark.parametrize(
+    ("node", "title", "section"),
+    [
+        # A name MusicBrainz doesn't give the work is still taken for it
+        (
+            SORCERER,
+            "Der Zauberlehrling: Hilferufe (Takt 695 – 735)",
+            "Hilferufe (Takt 695 – 735)",
+        ),
+        # After an alias, its words name a section, as after the work's title
+        (
+            with_aliases("Till Eulenspiegels lustige Streiche", "Till Eulenspiegel’s Merry Pranks"),
+            "Till Eulenspiegel's Merry Pranks: Till's Pranks",
+            "Till's Pranks",
+        ),
+        # A list after an alias, shortened or not, is the tempos of a section
+        (
+            with_aliases("Sinfonia nro 7 C-duuri, op. 105", "Symphony no. 7 in C major, op. 105"),
+            "Symphony no. 7 in C, op. 105: II. Vivacissimo; Adagio",
+            "II. Vivacissimo; Adagio",
+        ),
+        # An alias that's a track's title, section and all, doesn't hide the
+        # section of another track
+        (
+            with_aliases(
+                "Sonata for Piano in B minor, S. 178",
+                "Piano Sonata in B minor, S. 178: Andante sostenuto",
+            ),
+            "Klaviersonate h-Moll - Andante sostenuto",
+            "Andante sostenuto",
+        ),
+    ],
+)
+def test_sections_named_after_another_name_of_the_work(node, title, section):
+    assert tagged(node, title)["movement"] == section
 
 
 @pytest.mark.parametrize("title", ["? (live)", "Prelude (part 1)"])

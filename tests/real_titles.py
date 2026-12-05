@@ -787,37 +787,19 @@ NOW = {
     # Strauss: An der schönen blauen Donau, op. 314, titled in German, its tracks in many
     # languages, and in compilations and films
     "6763c20d-f2df-3347-8a0e-7abad42a5a56": {
-        # A film or compilation before the separator, taken for the work's title in
-        # another language, and the work after it for a section
-        "2001: The Beautiful Blue Danube Waltz (excerpt)": "The Beautiful Blue Danube Waltz (excerpt)",
-        "Waltz: On the Beautiful Blue Danube (excerpt)": "On the Beautiful Blue Danube (excerpt)",
-        # The same, with the works of a medley after the separator
-        "Viennese Waltz Medley: Blue Danube / Vienna Blood / Gipsy Baron / Fledermaus / Vienna Bon-Bons / Tales From the Vienna Woods / Voices of Spring": "Blue Danube / Vienna Blood / Gipsy Baron / Fledermaus / Vienna Bon-Bons / Tales From the Vienna Woods / Voices of Spring",
-        # The same, with what the track is after the separator
+        # A compilation or a city before the separator, taken for the work's title in
+        # another language, and what the track is after it for a section
         "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
         "Viennese Waltzes: Introduction to the Music": "Introduction to the Music",
         "Wien - Medley": "Medley",
-        # A word that says what the work is, after its title and a comma, then its
-        # catalogue number
-        "An der schönen, blauen Donau, Walzer, Op. 314 [Excerpt]": "Walzer, Op. 314 [Excerpt]",
         # The version after the separator, taken for a section
         "On the Beautiful, Blue Danube: Excerpt": "Excerpt",
-    },
-    # Dukas: L'Apprenti sorcier, titled in French, its tracks in German and English, and for
-    # the films it's in
-    "39c69a8c-9279-320e-b90e-c3ff4217c293": {
-        # A film before the separator, taken for the work's title in another language,
-        # and the work after it for a section
-        "Fantasia 2000: The Sorcerer's Apprentice (excerpt)": "The Sorcerer's Apprentice (excerpt)",
     },
     # Stravinsky: Le Sacre du printemps, partial recordings of the whole work, which has
     # two parts
     "54dacada-b00c-34b6-bbbb-e89855c7219f": {
-        # A compilation before the separator, taken for the work's title in another
-        # language, and the works of the track after it for a section
-        "Masters of Mystique: The Dawn of Modern Music: Jeux / Petrouchka / Transfigured Night / The Rite of Spring": "The Dawn of Modern Music: Jeux / Petrouchka / Transfigured Night / The Rite of Spring",
-        "The Fall and Rise: Sun King / The Rite of Spring / Exit Music (For a Film) / Welcome to the Machine / Time After Time": "Sun King / The Rite of Spring / Exit Music (For a Film) / Welcome to the Machine / Time After Time",
-        # The same, with another work's track after the separator
+        # An album before the separator, taken for the work's title in another
+        # language, and another work's track after it for a section
         "Violent Delights: A Rose and Its Thorns": "A Rose and Its Thorns",
     },
 }

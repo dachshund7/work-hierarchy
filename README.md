@@ -189,13 +189,17 @@ The rules:
   before a section too (with a bracketed note like a year before ": "
   skipped): "Till Eulenspiegels lustige Streiche, op. 28: Epilog" and "Till
   Eulenspiegels lustige Streiche, op. 28 (1895): Epilog" get the `movement`
-  "Epilog", and "Boléro, M. 81 (excerpt)" none. After ": " or a dash, what
-  looks like one stays part of the section, so a lettered part keeps its
-  letter: "Symphony: B. 1. Allegro" gets "B. 1. Allegro". A catalogue
-  number alone names no section, though, whatever separates it from the
-  title: "Boléro: M. 81" and "Boléro - M. 81" get none, as "Boléro, M. 81"
-  does. Nor do measure numbers alone, which look like one: "Piano Sonata in
-  B minor, S. 178: m. 105–118" gets none. Two
+  "Epilog", and "Boléro, M. 81 (excerpt)" none. At the end of the title, but
+  for brackets, it's the work's with any words before it: "An der schönen,
+  blauen Donau, Walzer, Op. 314 [Excerpt]" names no section "Walzer, Op. 314
+  [Excerpt]". After ": " or a dash, what looks like one stays part of the
+  section, so a lettered part keeps its letter: "Symphony: B. 1. Allegro"
+  gets "B. 1. Allegro", and so do bars after a section's title: "Till
+  Eulenspiegels lustige Streiche, op. 28: Epilog, m. 600–657" gets "Epilog,
+  m. 600–657". A catalogue number alone names no section, though, whatever
+  separates it from the title: "Boléro: M. 81" and "Boléro - M. 81" get
+  none, as "Boléro, M. 81" does. Nor do measure numbers alone, which look
+  like one: "Piano Sonata in B minor, S. 178: m. 105–118" gets none. Two
   catalogue numbers joined by a "/" are read as one, as Searle's and Raabe's
   are in "Piano Sonata in B minor, S178/R21: Lento assai", which gets "Lento
   assai". The section's own
@@ -225,6 +229,37 @@ The rules:
   separator follows another song. A "/" with no space beside it joins
   catalogue numbers instead, and doesn't count: "Klaviersonate h-Moll,
   S178/R21 - Lento assai" names "Lento assai".
+  A work performed whole is looked up, and its other names on MusicBrainz
+  (its `aliases`) tell more often whether what's before the separator is
+  the work. The work by one of them after the separator names no section,
+  as its title doesn't: "Fantasia 2000: The Sorcerer's Apprentice (excerpt)"
+  names none of "L'Apprenti sorcier", and "2001: The Beautiful Blue Danube
+  Waltz (excerpt)", which ends with the alias "Blue Danube Waltz", none of
+  "An der schönen blauen Donau, op. 314". Nor does a title with another
+  separator after the alias: "Dukas: The Sorcerer's Apprentice: Part 1"
+  names none, though "Dukas: L'Apprenti sorcier: Part 1" gets "Part 1", as
+  only the work's own title is taken off the front of a section. After an
+  alias before the separator, though, the words of that name do name a
+  section, as after the work's title: "Till Eulenspiegel's Merry Pranks:
+  Till's Pranks" gets "Till's Pranks". A list after the separator, with a
+  ";" or spaced "/", names no section when what's before it isn't the work
+  by its title or an alias, shortened or not: it's the works of a medley, as
+  in "Viennese Waltz Medley: Blue Danube / Vienna Blood / Gipsy Baron". A
+  single word of a longer name isn't the work: "Strauss: Wiener Blut /
+  Kaiserwalzer / Rosen aus dem Süden" names none of "An der schönen blauen
+  Donau, op. 314", though "Strauss - Blue Danube Waltz" is one of its
+  aliases. After the work it's the tempos of a section: for Sibelius's
+  "Sinfonia nro 7 C-duuri, op. 105", which has the alias "Symphony no. 7 in
+  C major, op. 105", "Symphony no. 7 in C, op. 105: II. Vivacissimo; Adagio"
+  gets "II. Vivacissimo; Adagio". Without that alias, the title would name
+  none. So it is for a movement split into tracks, whose work is looked up
+  too, to find the work above it: "Feuerwerksmusik: Ouvertüre / Allegro"
+  names "Ouvertüre / Allegro" of "Music for the Royal Fireworks, HWV 351: I.
+  Ouverture", as "Feuerwerksmusik" is an alias of "Music for the Royal
+  Fireworks, HWV 351". What's before the separator needn't be an alias, as
+  many works have none in the language of their tracks: "Der Zauberlehrling:
+  Hilferufe (Takt 695 – 735)" gets "Hilferufe (Takt 695 – 735)", though
+  "L'Apprenti sorcier" has no German alias.
   Separators in brackets don't count, here or for a movement split into
   tracks: "Yesterday (live, 1965-08-15: Shea Stadium)" names no section,
   and nor does "Piano Sonata (op. 1 - live)" under "Piano
@@ -236,7 +271,7 @@ The rules:
   work's title and a separator, it does name one: "Piano Sonata in B
   minor, S. 178: [Recapitulation]" gets the `movement` "[Recapitulation]",
   and "Music for the Royal Fireworks: (Adagio)" names "(Adagio)".
-  These rules read a title's shape, not what its words mean, so two cases
+  These rules read a title's shape, not what its words mean, so three cases
   come out wrong. What follows the separator after the work's title is
   taken for a section even when it's the track's version or performer, in
   brackets or not: "Yesterday - Remastered 2009" gets the `movement`
@@ -244,6 +279,17 @@ The rules:
   Live" gets "Live", and "Yesterday: (live)" gets "(live)". And a dash
   after a bracket is taken for one that adds to it, even when the bracket
   translates the title: "Vltava (Die Moldau) - Allegro" names no section.
+  And what's before the separator is taken for the work in another
+  language even when it's an album or a compilation, unless an alias of
+  the work follows it, or a list: "Gramophone Magazine Contest Samples:
+  Identify 5 works on a watery theme [October 2001 Sample 5]" gets
+  "Identify 5 works on a watery theme [October 2001 Sample 5]" for "An der
+  schönen blauen Donau, op. 314". The title of a recording linked to other
+  works too is never read for a section, though, as a track that contains
+  other works keeps their names (see above): "Wien - Medley", linked to "An
+  der schönen blauen Donau, op. 314" and five songs, and "Viennese Waltzes:
+  Introduction to the Music", linked to it and two other waltzes, get no
+  section.
 - When a track contains several works, their names are joined with " / ".
   Levels they share are named once ("Akt II: „Die Strahlen…” / „Heil sei
   euch…”"). `movementnumber` is the first one's.
