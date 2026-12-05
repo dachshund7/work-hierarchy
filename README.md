@@ -52,9 +52,17 @@ on both of these in **Options → Metadata**:
   stay as they are.
 
 The composers, writers and lyricists this plugin adds from parent works, and
-the composers, writers and arrangers in its `work_hierarchy` tag, are named
-the same way as the ones Picard writes, so they all match whichever options
-are on.
+the composers, writers and arrangers in its `work_hierarchy` tag, are
+translated the same way as the ones Picard writes, so they match whichever
+of these options are on. They're never named as MusicBrainz credits them,
+though, while Picard writes the name a credit gives an untranslated artist
+when **"Standardize artist names:"** is set to "Do not standardize artist
+names": "Emanuel Johann Josef Schikaneder", as Die Zauberflöte credits its
+librettist, where this plugin writes "Emanuel Schikaneder". Under the other
+two settings, its default among them, Picard names them as this plugin
+does. The default keeps a credit under a name the artist used to have, but
+tells one only from the artist's aliases, which MusicBrainz doesn't send
+for the artists linked to works.
 
 ## Installing
 
