@@ -668,7 +668,7 @@ def test_standalone_recording(picard_env):
     assert file_metadata["movement"] == t.metadata["movement"]
 
 
-def test_a_work_performed_whole_is_looked_up_for_its_aliases(picard_env):
+def test_a_work_performed_whole_is_looked_up_for_its_aliases_and_keys(picard_env):
     web = picard_env.web
     song = {"id": "e0000000-0000-0000-0000-000000000328", "title": "Erlkönig, D. 328"}
     recording = zauberfloete_recording()
@@ -678,18 +678,32 @@ def test_a_work_performed_whole_is_looked_up_for_its_aliases(picard_env):
             "target-type": "work",
             "direction": "forward",
             "attributes": [],
-            "work": {**song, "relations": []},
+            # As a recording gives its works, without their attributes
+            "work": {**song, "relations": [], "attributes": []},
         }
     ]
     t, _ = load_standalone(picard_env, recording)
 
-    # Not an ancestor, but looked up for its other names
+    # Tagged at once, with its keys not yet known
+    [segment] = json.loads(t.metadata["work_hierarchy"])["segments"]
+    assert segment["path"][0]["keys"] is None
+
+    # Not an ancestor, but looked up for its other names and its keys
     assert web.requested == [song["id"]]
     _, handler = web.queue.pop(0)
-    handler({**song, "relations": [], "aliases": [{"name": "The Erl-King"}]}, MagicMock(), None)
+    looked_up = {
+        **song,
+        "relations": [],
+        "aliases": [{"name": "The Erl-King"}],
+        "attributes": [{"type": "Key", "value": "G minor"}],
+    }
+    handler(looked_up, MagicMock(), None)
 
     [segment] = json.loads(t.metadata["work_hierarchy"])["segments"]
-    assert segment["path"][0]["aliases"] == ["The Erl-King"]
+    assert (segment["path"][0]["aliases"], segment["path"][0]["keys"]) == (
+        ["The Erl-King"],
+        ["G minor"],
+    )
 
 
 def test_a_part_that_arranges_a_whole_work_is_looked_up_as_the_work(picard_env):

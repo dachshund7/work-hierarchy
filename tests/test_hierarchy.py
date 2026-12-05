@@ -1715,13 +1715,28 @@ def test_json_includes_composers():
 def test_json_includes_keys():
     segments = resolve(performances(recording("bach_keyboard_suites", 1, 4)), ALL_WORKS).segments
     for segment in json.loads(to_json(segments))["segments"]:
-        # In English, though the suite's title is German; its movements have none
-        assert [node["keys"] for node in segment["path"]] == [["B minor"], []]
+        # In English, though the suite's title is German. Its movements
+        # aren't looked up, and the release gives no work's keys.
+        assert [node["keys"] for node in segment["path"]] == [["B minor"], None]
+
+    # Empty for a work looked up that has none, as the opera here
+    segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
+    opera, _, number = json.loads(to_json(segments))["segments"][0]["path"]
+    assert (opera["keys"], number["keys"]) == ([], None)
 
     # Unknown for a work not looked up, as the act here
     segments = resolve(performances(recording("zauberfloete", 1, 2)), {}).segments
     act, number = json.loads(to_json(segments))["segments"][0]["path"]
-    assert (act["keys"], number["keys"]) == (None, [])
+    assert (act["keys"], number["keys"]) == (None, None)
+
+
+def test_json_gives_the_keys_of_a_work_performed_whole_once_looked_up():
+    # The release gives "Sonata for Piano in B minor, S. 178" no key; its
+    # lookup gives "B minor"
+    performed = performances(recording("liszt_recital", 1, 1))
+    for works, keys in (({}, None), (ALL_WORKS, ["B minor"])):
+        [segment] = json.loads(to_json(resolve(performed, works).segments))["segments"]
+        assert segment["path"][0]["keys"] == keys
 
 
 def test_keys_are_read_once_each():

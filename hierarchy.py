@@ -299,8 +299,9 @@ class WorkInfo:
     writers: tuple[Artist, ...] = ()
     #: Its keys, usually one, such as "B minor" (see KEY_ATTRIBUTE).
     #: MusicBrainz lets a work have an attribute more than once, as "High and
-    #: Dry" has eight COMPASS IDs, so there can be several.
-    keys: tuple[str, ...] = ()
+    #: Dry" has eight COMPASS IDs, so there can be several. None when
+    #: they're not known, as in the works of a release (see performances).
+    keys: tuple[str, ...] | None = ()
     #: The artists credited with its words, as its librettists or lyricists.
     lyricists: tuple[Artist, ...] = ()
     #: The artists credited with arranging it, of any kind (see
@@ -595,14 +596,19 @@ class StandardTags:
 def performances(
     recording: Mapping[str, Any], name_artist: ArtistNamer = main_names
 ) -> list[Performance]:
-    """The works a recording node is a performance of, in web service order."""
+    """The works a recording node is a performance of, in web service order.
+
+    Their keys are unknown: MusicBrainz gives the works a recording
+    performs with no attributes, even "Sonata for Piano in B minor, S.
+    178", whose own lookup has the key "B minor".
+    """
     result = []
     for rel in recording.get("relations") or ():
         if rel.get("target-type") != "work" or rel.get("type") != "performance":
             continue
         work = rel.get("work") or {}
         if work.get("id"):
-            work_info = WorkInfo.from_json(work, name_artist)
+            work_info = replace(WorkInfo.from_json(work, name_artist), keys=None)
             result.append(Performance(work_info, tuple(rel.get("attributes") or ())))
     return result
 
@@ -749,9 +755,9 @@ def resolve(
     is reported in ``Resolution.unknown`` unless it is listed in ``failed``.
     Once the paths are complete, a work that a performed part arranges, and
     that wasn't looked up, is in ``Resolution.arranged``. A performed work
-    that was looked up too is taken from ``works``, for its aliases; once
-    the works arranged are known, one performed whole that wasn't is in
-    ``Resolution.whole``.
+    that was looked up too is taken from ``works``, for its aliases and
+    keys; once the works arranged are known, one performed whole that
+    wasn't is in ``Resolution.whole``.
     """
     skip = frozenset(failed)
     unknown = set()
@@ -1248,11 +1254,16 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
     # Each level is a work (or just a link, if not looked up) together with
     # the link from it up to the next level.
     levels: list[tuple[WorkInfo | WorkLink, WorkLink | None]] = []
-    # A performed work looked up as well gives only its aliases, which the
-    # release's works lack: its composers stay named as Picard named them
+    # A performed work looked up as well gives only its aliases and keys,
+    # which the release's works lack: its composers stay named as Picard
+    # named them
     looked_up = works.get(work.id)
-    if looked_up is not None and work.aliases is None:
-        work = replace(work, aliases=looked_up.aliases)
+    if looked_up is not None:
+        work = replace(
+            work,
+            aliases=looked_up.aliases if work.aliases is None else work.aliases,
+            keys=looked_up.keys if work.keys is None else work.keys,
+        )
     current: WorkInfo | WorkLink = work
     seen = {work.id}
     missing = None

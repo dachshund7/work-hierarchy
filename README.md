@@ -433,7 +433,7 @@ A JSON object. Track 4 above:
           "disambiguation": "",
           "arrangement_of": null,
           "aliases": null,
-          "keys": []
+          "keys": null
         }
       ],
       "work_index": 0,
@@ -467,7 +467,7 @@ A JSON object. Track 4 above:
           "disambiguation": "",
           "arrangement_of": null,
           "aliases": null,
-          "keys": []
+          "keys": null
         }
       ],
       "work_index": 0,
@@ -582,7 +582,10 @@ A JSON object. Track 4 above:
   - `keys`: the work's keys on MusicBrainz, usually one, in English
     whatever the language of its title: `["B minor"]` for "Ouvertüre nach
     französischer Art h-Moll, BWV 831". Empty when MusicBrainz gives it
-    none; `null` if the work's own data couldn't be looked up.
+    none; `null` if the work's own data wasn't looked up, or couldn't be.
+    They're looked up for the same works as `aliases`: a release gives the
+    works it links without their keys, so the movements of a work have
+    `null`, whatever keys MusicBrainz gives them.
 
 ### Grouping
 
