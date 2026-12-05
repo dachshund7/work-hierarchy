@@ -658,22 +658,21 @@ A JSON object. Track 4 above:
 When Picard loads an album, the release data already includes, for each
 recording, the works it performs and each work's immediate parent. The plugin
 looks up each parent with `/ws/2/work/<id>?inc=work-rels+artist-rels+aliases` to
-find the next level up, how many parts it has, who composed it and its other
-names, and repeats until it reaches a top-level work, or a soundtrack that
-lists the work as one of the songs the film uses (see the rules above). A
-work performed whole,
-which isn't a parent, is looked up too, for its other names, and so is the
-work that a part with a catalogue number of its own arranges, to see that
-it's a whole work. The lookups are made for the whole release
-at once (twenty tracks of three suites cost three requests), shared with
-other albums loading at the same time, and cached for 10 minutes. Picard
-waits for them before creating the album's tracks, so each track is tagged
-once, with the complete hierarchy, before other plugins' track processors and
-the tagger scripts run. If a lookup fails, the affected tracks are tagged with
-the levels that are known, and the album still loads.
-Picard's Stop button stops the lookups too, and the albums still loading are
-shown as stopped, as with Picard's own requests, rather than as loaded with
-the hierarchy incomplete.
+find the next level up, how many parts it has, who composed it, its key and
+its other names, and repeats until it reaches a top-level work, or a
+soundtrack that lists the work as one of the songs the film uses (see the
+rules above). A work performed whole, which isn't a parent, is looked up too,
+for its key and its other names, and so is the work that a part with a
+catalogue number of its own arranges, to see that it's a whole work. The
+lookups are made for the whole release at once (twenty tracks of three suites
+cost three requests), shared with other albums loading at the same time, and
+cached for 10 minutes. Picard waits for them before creating the album's
+tracks, so each track is tagged once, with the complete hierarchy, before
+other plugins' track processors and the tagger scripts run. If a lookup fails,
+the affected tracks are tagged with the levels that are known, and the album
+still loads. Picard's Stop button stops the lookups too, and the albums still
+loading are shown as stopped, as with Picard's own requests, rather than as
+loaded with the hierarchy incomplete.
 
 For standalone recordings ("non-album tracks"), Picard finishes loading before
 the lookups return. Once they arrive, the plugin tags the track, runs the

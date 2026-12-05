@@ -59,7 +59,8 @@ How a release is tagged:
    the works known so far, and `resolve()` reports what is still missing, in
    three stages: `unknown` (the next ancestors up), then `arranged` (the works
    that numbered parts arrange, needed to decide `work_index`), then `whole`
-   (works performed whole, for their aliases). Missing works come from the
+   (works performed whole, for the aliases and keys the release lacks; the
+   aliases also steer which section a title names). Missing works come from the
    `WorkStore` cache, or else are requested. `resolve()` is pure and runs again
    each round, so it alone decides what to look up next.
 4. When nothing is missing, `finished()` completes the task and calls

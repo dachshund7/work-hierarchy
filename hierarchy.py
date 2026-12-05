@@ -12,9 +12,11 @@ works on the JSON documents returned by the MusicBrainz web service:
   their sessions;
 * work lookups made with ``inc=work-rels+artist-rels+aliases``, used to
   climb from a parent to its own parent, and so on up to the top-level
-  work. Works performed whole are looked up too, for their other names
-  ("Trout Quintet"), and so are the works that numbered parts arrange, to
-  tell whether those parts are works of their own (see _work_index).
+  work. Works performed whole are looked up too, for their keys and their
+  other names ("Trout Quintet"), which also say which words of a track's
+  title are the work's rather than a section's (see _without_work). So are
+  the works that numbered parts arrange, to tell whether those parts are
+  works of their own (see _work_index).
 
 MusicBrainz does not record where in a recording each work starts, so nothing
 here deals with timing: a track is described by the ordered list of works it
@@ -572,8 +574,9 @@ class Resolution:
     #: IDs of ancestor works that must be looked up to complete the paths.
     unknown: frozenset[str]
     #: IDs of works performed whole, the work of their segment, that weren't
-    #: looked up: the works of a release have no aliases, and the work's
-    #: names are what a search would look for.
+    #: looked up: the works of a release have no aliases or keys. The work's
+    #: names are what a search would look for, and they tell which words of
+    #: a track's title are the work's rather than a section's.
     whole: frozenset[str] = frozenset()
     #: IDs of the works that performed parts arrange, that weren't looked
     #: up: a part with a catalogue number of its own is the work if it

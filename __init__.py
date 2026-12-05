@@ -234,7 +234,9 @@ class AncestorLookup:
 
         Then the works that performed parts arrange, to tell whether those
         parts are works, and then the works performed whole, which aren't
-        ancestors, for their aliases.
+        ancestors, for the aliases and keys the release doesn't give. The
+        aliases also say which words of a track's title are the work's
+        rather than a section's.
         """
         while True:
             resolutions = [

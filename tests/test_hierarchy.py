@@ -491,7 +491,7 @@ def test_songs_a_soundtrack_uses_are_works_of_their_own():
         resolution = resolve(songs, {FIFTY_FIFTY: ALL_WORKS[FIFTY_FIFTY]})
         assert resolution.unknown == frozenset()
         assert path_ids(resolution.segments) == [song]
-        # Then looked up for its aliases, as any work performed whole
+        # Then looked up for its aliases and keys, as any work performed whole
         assert resolution.whole == {song}
 
     segments = resolve(
