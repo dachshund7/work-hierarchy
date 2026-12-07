@@ -145,7 +145,19 @@ The rules:
   "Symphony no. 4 in B-flat major, op. 60" keeps its title rather than
   becoming "dur: I. Adagio". (For a partial recording, "Große Fuge B-dur,
   op. 133: b. Meno mosso e moderato" then reads after the colon instead,
-  naming "b. Meno mosso e moderato".)
+  naming "b. Meno mosso e moderato".) A parent's title can list its own
+  parts, as the numbers of the Matthäus-Passion do ("Matthäus-Passion,
+  BWV 244: Teil I, IVa. "Da versammelten sich die Hohenpriester"
+  (Evangelista) - IVb. Cori "Ja nicht auf das Fest" - …"), so a part's
+  title quotes it past where the parent's own name starts. A part's title
+  is read against its grandparent's title too, and its name starts after
+  that when the parent's title reaches no further in it, or reaches past
+  words that don't start the parent's own name: "Matthäus-Passion, BWV
+  244: Teil I, IVa. "Da versammelten sich die Hohenpriester"
+  (Evangelista)" is "IVa. "Da versammelten sich die Hohenpriester"
+  (Evangelista)", after "Matthäus-Passion, BWV 244: Teil I", and "…: Teil
+  II, XXXVIb. "Er ist des Todes schuldig" (Chori)" keeps its "XXXVIb.", as
+  its parent's own name starts with "XXXVIa.".
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal
@@ -157,16 +169,19 @@ The rules:
   Adagio"). Otherwise, as for a title in another language, it is read as
   "<Work>: <Part>" or "<Work> - <Part>": "Feuerwerksmusik: Ouvertüre (Teil 1)"
   names "Ouvertüre (Teil 1)". It names no part, and the track keeps the
-  movement's name, when the title names only the work (a shortened form, or
-  with a catalogue number MusicBrainz's title lacks), when another work
-  follows it after a "/" or ";", when what follows the separator is the
-  work's title, whatever it has in brackets ("Handel: Music for the Royal
-  Fireworks (excerpt)", "Handel: Royal Fireworks Music (excerpt)"), or has
-  the work's title further on, after other words: in "Bach: Cello Suite no.
-  1 - Prelude - part 1", for the Prélude of "Suite no. 1 in G major, BWV
-  1007", what follows the ": " isn't all the movement. Nor when a dash
-  follows a bracket, as it then adds the performer or the version to what
-  the bracket says: "Music for the Royal Fireworks (excerpt) - Handel".
+  movement's name, when the title is the movement's own, read as for its
+  name ("Matthäus-Passion, BWV 244: Teil II, LVIIIa. "Und da sie an die
+  Stätte kamen" (Evangelista)", for that part), when the title names only
+  the work (a shortened form, or with a catalogue number MusicBrainz's
+  title lacks), when another work follows it after a "/" or ";", when
+  what follows the separator is the work's title, whatever it has in
+  brackets ("Handel: Music for the Royal Fireworks (excerpt)", "Handel:
+  Royal Fireworks Music (excerpt)"), or has the work's title further on,
+  after other words: in "Bach: Cello Suite no. 1 - Prelude - part 1", for
+  the Prélude of "Suite no. 1 in G major, BWV 1007", what follows the ": "
+  isn't all the movement. Nor when a dash follows a bracket, as it then
+  adds the performer or the version to what the bracket says: "Music for
+  the Royal Fireworks (excerpt) - Handel".
   When the movement is in a level of the work named by a word and its
   number, such as an act of an opera, and the title names that level again
   its own way, by a word and the same number, either way round, before a

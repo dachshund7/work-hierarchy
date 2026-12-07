@@ -1297,7 +1297,7 @@ def _write_standard_tags(metadata: MetadataLike, tags: StandardTags | None) -> N
 
 
 def display_name(
-    title: str, parent_title: str | None, position: int | None
+    title: str, parent_title: str | None, position: int | None, above: Sequence[str] = ()
 ) -> tuple[str, int | None, str | None]:
     """A part's name without its parent's title, and the number taken from it.
 
@@ -1309,13 +1309,62 @@ def display_name(
     No. 1 Introduktion" under "Die Zauberflöte, K. 620: Akt I". A leading
     number is only removed when it agrees with the position, so information
     is not lost when MusicBrainz's numbering and ordering disagree.
+    ``above`` has the titles of the levels above the parent, from the top
+    down, which decide where the name starts when the parent's title lists
+    its parts (see _own_start).
     """
     if parent_title is None:
         return title, None, None
     name, number, numeral = _without_numeral(
-        title[_parent_prefix_end(title, parent_title) :], position
+        title[_own_start(title, (*above, parent_title)) :], position
     )
     return name or title, number, numeral
+
+
+def _own_start(title: str, above: Sequence[str]) -> int:
+    """Where a part's own name starts in its title, given the titles of the levels above it.
+
+    ``above`` runs from the top-level work down to the part's parent. The
+    name starts after the parent's title (see _parent_prefix), unless the
+    parent's title lists its own parts, as the numbers of the
+    Matthäus-Passion do: "Matthäus-Passion, BWV 244: Teil I, IVa. "Da
+    versammelten sich die Hohenpriester" (Evangelista) - IVb. Cori "Ja nicht
+    auf das Fest" - …". A part's title then quotes its parent's past where
+    the parent's own name starts, so it's read against its grandparent's
+    title too. The name starts after the grandparent's title when the
+    parent's reaches no further: "… Teil I, IVa. "Da versammelten sich die
+    Hohenpriester" (Evangelista)" is the start of its parent's title, and
+    is named "IVa. …" after "Matthäus-Passion, BWV 244: Teil I". And it
+    does when what follows the grandparent's title isn't where the parent's
+    own name starts, so the parent's title reached into the part's own
+    words: "… Teil II, XXXVIb. "Er ist des Todes schuldig" (Chori)" is
+    named "XXXVIb. …", as its parent's own name starts with "XXXVIa".
+    Otherwise the name starts after the parent's title: "Die Zauberflöte:
+    Akt I. No. 1 Introduktion", under "Die Zauberflöte, K. 620: Akt I",
+    goes on after "Die Zauberflöte" with "Akt", as its parent's own name
+    does, and is named "No. 1 Introduktion".
+    """
+    if not above:
+        return 0
+    end = _parent_prefix_end(title, above[-1])
+    if len(above) < 2:
+        return end
+    grandparent_end = _parent_prefix_end(title, above[-2])
+    if not grandparent_end:
+        return end
+    if grandparent_end >= end:
+        return grandparent_end
+    parent = above[-1]
+    parents_own = parent[_own_start(parent, above[:-1]) :]
+    if _first_word(title[grandparent_end:]) != _first_word(parents_own):
+        return grandparent_end
+    return end
+
+
+def _first_word(text: str) -> str | None:
+    """A text's first word as titles are compared (see _fold), or None if it has none."""
+    match = _WORD_RE.search(text)
+    return _fold(match.group()) if match else None
 
 
 def _without_numeral(name: str, position: int | None) -> tuple[str, int | None, str | None]:
@@ -1376,7 +1425,10 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
         # The relationship to the level above was recorded on this level.
         position = parent_link.position if parent_link else None
         name, number, numeral = display_name(
-            level.title, parent.title if parent else None, position
+            level.title,
+            parent.title if parent else None,
+            position,
+            tuple(node.title for node in nodes[:-1]),
         )
         node = Node(
             id=level.id,
@@ -1461,6 +1513,12 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     K. 620: Akt II", names the part '"Du also bist mein Bräutigam?"' (see
     _without_level).
 
+    A title that is the part's own, read as the part's title is for its name
+    (see _own_start), names no excerpt: a recording of "Matthäus-Passion,
+    BWV 244: Teil II, LVIIIa. "Und da sie an die Stätte kamen"
+    (Evangelista)" titled as the part is the part, though its title read
+    against its parent's alone keeps "Teil II, ".
+
     When the performed work is the work, the title is read against the
     work's own title instead (see _section): Liszt's "Sonata for Piano in B
     minor, S. 178" has no parts on MusicBrainz, and its recordings in
@@ -1473,6 +1531,8 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
         return [segment]
     if segment.performed_is_work:
         excerpt = _section(recording_title, segment.performed)
+    elif _is_own_title(recording_title, segment):
+        excerpt = None
     else:
         performed = segment.performed
         parent = segment.path[-2]
@@ -1485,6 +1545,19 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
             parent.name if len(segment.path) > 2 else None,
         )
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
+
+
+def _is_own_title(title: str, segment: Segment) -> bool:
+    """Whether a recording's title is its performed part's own, read as the part's title is.
+
+    That is, its name after the titles of the levels above it (see
+    _own_start), when they're found at its start, without a number that's
+    its position.
+    """
+    title = _without_continuation(title.strip())
+    start = _own_start(title, [node.title for node in segment.path[:-1]])
+    own, _, _ = _without_numeral(title[start:], segment.performed.position)
+    return bool(start) and own == segment.performed.name
 
 
 def _excerpt(

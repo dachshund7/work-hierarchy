@@ -1030,45 +1030,6 @@ NOW = {
         "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”": "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”",
         "Symphony no. 8 in E-flat major “Symphony of a Thousand”: Part II. Closing Scene from Goethe's Faust": "Symphony no. 8 in E-flat major “Symphony of a Thousand”: Part II. Closing Scene from Goethe's Faust",
     },
-    # Matthäus-Passion, BWV 244
-    "45afb3b2-18ac-4187-bc72-beb1b1c194ba": {
-        # The start of its parent's title, which goes on to list the parts after it, so
-        # no separator ends the parent's title in it, and only the work's title is left
-        # out
-        "Matthäus-Passion, BWV 244: Teil I, IVa. \"Da versammelten sich die Hohenpriester\" (Evangelista)": "Teil I, IVa. \"Da versammelten sich die Hohenpriester\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil I, IXa. \"Aber am ersten Tage der süssen Brot\" (Evangelista)": "Teil I, IXa. \"Aber am ersten Tage der süssen Brot\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil II, XXXVIa. \"Und der Hohepriester antwortete\" (Evangelista, Pontifex, Jesus)": "Teil II, XXXVIa. \"Und der Hohepriester antwortete\" (Evangelista, Pontifex, Jesus)",
-        "Matthäus-Passion, BWV 244: Teil II, XXXVIIIa. \"Petrus aber saß draußen im Palast\" (Evangelista, Ancilla I & II, Petrus)": "Teil II, XXXVIIIa. \"Petrus aber saß draußen im Palast\" (Evangelista, Ancilla I & II, Petrus)",
-        "Matthäus-Passion, BWV 244: Teil II, XLIa. \"Des Morgens aber hielten alle Hohepriester\" (Evangelista, Judas)": "Teil II, XLIa. \"Des Morgens aber hielten alle Hohepriester\" (Evangelista, Judas)",
-        "Matthäus-Passion, BWV 244: Teil II, XLVa. \"Auf das Fest aber hatte der Landpfleger Gewohnheit\" (Evangelista, Pilatus, Uxor Pilati, Chori)": "Teil II, XLVa. \"Auf das Fest aber hatte der Landpfleger Gewohnheit\" (Evangelista, Pilatus, Uxor Pilati, Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, La. \"Sie schrieen aber noch mehr\" (Evangelista)": "Teil II, La. \"Sie schrieen aber noch mehr\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil II, LIIIa. \"Da nahmen die Kriegsknechte\" (Evangelista)": "Teil II, LIIIa. \"Da nahmen die Kriegsknechte\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil II, LVIIIa. \"Und da sie an die Stätte kamen\" (Evangelista)": "Teil II, LVIIIa. \"Und da sie an die Stätte kamen\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil II, LXIa. \"Und von der sechsten Stunde an\" (Evangelista, Jesus)": "Teil II, LXIa. \"Und von der sechsten Stunde an\" (Evangelista, Jesus)",
-        "Matthäus-Passion, BWV 244: Teil II, LXIIIa. \"Und siehe da, der Vorhang im Tempel zerriß\" (Evangelista)": "Teil II, LXIIIa. \"Und siehe da, der Vorhang im Tempel zerriß\" (Evangelista)",
-        "Matthäus-Passion, BWV 244: Teil II, LXVIa. \"Und Joseph nahm den Leib\" (Evangelista)": "Teil II, LXVIa. \"Und Joseph nahm den Leib\" (Evangelista)",
-        # Its number, which its parent's title has too, followed there by "Cori" or
-        # "Coro", which the part has in brackets after its words instead, so the number
-        # is read as part of its parent's title
-        "Matthäus-Passion, BWV 244: Teil I, XXVIIb. \"Sind Blitze, sind Donner in Wolken verschwunden\" (Chori)": "\"Sind Blitze, sind Donner in Wolken verschwunden\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, XXXVIb. \"Er ist des Todes schuldig\" (Chori)": "\"Er ist des Todes schuldig\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, XXXVId. \"Weissage uns, Christe\" (Chori)": "\"Weissage uns, Christe\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, XXXVIIIb. \"Wahrlich, du bist auch einer von denen\" (Chorus)": "\"Wahrlich, du bist auch einer von denen\" (Chorus)",
-        "Matthäus-Passion, BWV 244: Teil II, XLIb. \"Was gehet uns das an\" (Chori)": "\"Was gehet uns das an\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, XLVb. \"Laß ihn kreuzigen\" (Chori)": "\"Laß ihn kreuzigen\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, Lb. \"Laß ihn kreuzigen\" (Chori)": "\"Laß ihn kreuzigen\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, Ld. \"Sein Blut komme über uns\" (Chori)": "\"Sein Blut komme über uns\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, LIIIb. \"Gegrüßet seist du, Jüdenkönig\" (Chori)": "\"Gegrüßet seist du, Jüdenkönig\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, LVIIIb. \"Der du den Tempel Gottes zerbrichst\" (Chori)": "\"Der du den Tempel Gottes zerbrichst\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, LVIIId. \"Andern hat er geholfen\" (Chori)": "\"Andern hat er geholfen\" (Chori)",
-        "Matthäus-Passion, BWV 244: Teil II, LXIb. \"Der rufet dem Elias\" (Chorus)": "\"Der rufet dem Elias\" (Chorus)",
-        "Matthäus-Passion, BWV 244: Teil II, LXId. \"Halt! Laß sehen\" (Chorus)": "\"Halt! Laß sehen\" (Chorus)",
-        "Matthäus-Passion, BWV 244: Teil II, LXIIIb. \"Wahrlich, dieser ist Gottes Sohn gewesen\" (Chori in unisono)": "\"Wahrlich, dieser ist Gottes Sohn gewesen\" (Chori in unisono)",
-        "Matthäus-Passion, BWV 244: Teil II, LXVIb. \"Herr, wir haben gedacht\" (Chori)": "\"Herr, wir haben gedacht\" (Chori)",
-        # A colon in the words it quotes, which its parent's title quotes too, read as
-        # the separator after its parent's title
-        "Matthäus-Passion, BWV 244: Teil I, IXc. \"Er sprach: Gehet hin in die Stadt\" (Evangelista, Jesus)": "Gehet hin in die Stadt\" (Evangelista, Jesus)",
-    },
     # Années de pèlerinage
     "29954628-3a98-41f9-87a1-14dc00bcfbe6": {
         # Titled with the end of its parent's title, not its start

@@ -281,6 +281,54 @@ def test_display_name_gives_the_numeral_removed():
     assert display_name("Suite: IV. Passepied", "Suite", 5) == ("IV. Passepied", None, None)
 
 
+PASSION = "Matthäus-Passion, BWV 244"
+
+
+@pytest.mark.parametrize(
+    ("title", "parent", "grandparent", "position", "expected"),
+    [
+        # The start of its parent's title, which lists the parts after it
+        (
+            f'{PASSION}: Teil I, IVa. "Da versammelten sich die Hohenpriester" (Evangelista)',
+            f'{PASSION}: Teil I, IVa. "Da versammelten sich die Hohenpriester" (Evangelista)'
+            ' - IVb. Cori "Ja nicht auf das Fest" - IVc. "Da nun Jesus war zu Bethanien"'
+            ' (Evangelista) - IVd. Coro "Wozu dienet dieser Unrat" - IVe. "Da das Jesus'
+            ' merkete"',
+            f"{PASSION}: Teil I",
+            1,
+            'IVa. "Da versammelten sich die Hohenpriester" (Evangelista)',
+        ),
+        # Its own number, which its parent's title has further on, before
+        # "Cori", which the part has in brackets instead
+        (
+            f'{PASSION}: Teil II, XXXVIb. "Er ist des Todes schuldig" (Chori)',
+            f'{PASSION}: Teil II, XXXVIa. "Und der Hohepriester antwortete" (Evangelista,'
+            ' Pontifex, Jesus) - XXXVIb. Cori "Er ist des Todes schuldig" - XXXVIc. "Da'
+            ' speieten sie aus" (Evangelista) - XXXVId. Cori "Weissage uns, Christe"',
+            f"{PASSION}: Teil II",
+            2,
+            'XXXVIb. "Er ist des Todes schuldig" (Chori)',
+        ),
+    ],
+)
+def test_display_name_of_a_part_its_parents_title_lists(
+    title, parent, grandparent, position, expected
+):
+    assert display_name(title, parent, position, (PASSION, grandparent))[0] == expected
+    # Its parent's title alone takes more than the part's name
+    assert display_name(title, parent, position)[0] != expected
+
+
+def test_display_name_after_the_parent_when_it_goes_on_as_the_parent_does():
+    # "Akt" starts the parent's own name, so the part is named after the
+    # parent's title, not its grandparent's
+    above = ("Die Zauberflöte, K. 620",)
+    title = "Die Zauberflöte: Akt I. No. 1 Introduktion"
+    assert (
+        display_name(title, "Die Zauberflöte, K. 620: Akt I", 1, above)[0] == "No. 1 Introduktion"
+    )
+
+
 @pytest.mark.parametrize(
     ("numeral", "value"),
     [("I", 1), ("IV", 4), ("IX", 9), ("XIV", 14), ("XL", 40), ("MCMXC", 1990), ("12", 12)],
