@@ -1316,14 +1316,42 @@ def display_name(
     ``above`` has the titles of the levels above the parent, from the top
     down, which decide where the name starts when the parent's title lists
     its parts, and ``keys`` the parent's keys, which the part's title can
-    add to the parent's (see _own_start).
+    add to the parent's (see _own_start). A level above the part that its
+    title names again in other words, as "Act 2." names "Akt II", is left
+    out too (see _without_levels).
     """
     if parent_title is None:
         return title, None, None
-    name, number, numeral = _without_numeral(
-        title[_own_start(title, (*above, parent_title), keys) :], position
-    )
-    return name or title, number, numeral
+    levels = (*above, parent_title)
+    name, number, numeral = _without_numeral(title[_own_start(title, levels, keys) :], position)
+    return _without_levels(name, levels) or title, number, numeral
+
+
+def _without_levels(name: str, above: Sequence[str]) -> str:
+    """A part's name without a level above it that the part's title names again in other words.
+
+    ``above`` has the titles of the levels above the part, from the
+    top-level work down to its parent. The parts of a scene of Die Walküre
+    name its act in English after the opera's shortened title: "Die
+    Walküre: Act 2. “Der alte Sturm, die alte Müh! … So ist es denn aus”
+    (Wotan, Fricka)" is a part of "Die Walküre, WWV 86B: Akt II, Scene I
+    "Nun zäume dein Roß, reisige Maid"". Only "Die Walküre" is found of
+    its parent's title, so the name starts "Act 2.", and the movement
+    would name the act twice. A level below the top-level work that is
+    named by a word and its number, as "Akt II" is, is that level again
+    when the name starts with a word and the same number, before a
+    separator (see _without_level). The part's own number is taken off
+    first (see display_name), so "Requiem v B-moll, op. 89, B. 165: I.
+    oddíl: I. Introitus: Requiem aeternam", part I of "Requiem v B-moll,
+    op. 89, B. 165: I. oddíl", keeps "Introitus", though "I. Introitus"
+    has the shape and the number of "I. oddíl".
+    """
+    for index in range(1, len(above)):
+        level = above[index][_own_start(above[index], above[:index]) :]
+        without = _without_level(name, level)
+        if without != name:
+            return without
+    return name
 
 
 def _own_start(title: str, above: Sequence[str], keys: Sequence[str] = ()) -> int:
@@ -1585,13 +1613,14 @@ def _is_own_title(title: str, segment: Segment) -> bool:
 
     That is, its name after the titles of the levels above it (see
     _own_start), when they're found at its start, without a number that's
-    its position.
+    its position, or a level above it named again (see _without_levels).
     """
     title = _without_continuation(title.strip())
     above = segment.path[:-1]
-    start = _own_start(title, [node.title for node in above], _keys(above[-1]))
+    titles = [node.title for node in above]
+    start = _own_start(title, titles, _keys(above[-1]))
     own, _, _ = _without_numeral(title[start:], segment.performed.position)
-    return bool(start) and own == segment.performed.name
+    return bool(start) and _without_levels(own, titles) == segment.performed.name
 
 
 def _excerpt(

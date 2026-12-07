@@ -163,7 +163,19 @@ The rules:
   under "Symphony no. 5", whose key on MusicBrainz is C-sharp minor, is
   "Adagietto. Sehr langsam". When the parent's title isn't found at the
   start of a part's, it's looked for again without "in" and one of the
-  parent's keys, as MusicBrainz gives them.
+  parent's keys, as MusicBrainz gives them. A part's title can name a
+  level above it again in other words, after the work's shortened title.
+  When a level below the work is named by a word and its number, such as
+  an act of an opera, and the part's name starts with a word and the same
+  number, either way round, before a separator, the level is left out:
+  "Die Walküre: Act 2. “Mit tiefem Sinne … Was verlangst du?” (Wotan,
+  Fricka)", a part of "Die Walküre, WWV 86B: Akt II, Scene I "Nun zäume
+  dein Roß, reisige Maid"", is "“Mit tiefem Sinne … Was verlangst du?”
+  (Wotan, Fricka)", so `movement` doesn't name the act twice. The part's
+  own number is taken off first: "Requiem v B-moll, op. 89, B. 165: I.
+  oddíl: I. Introitus: Requiem aeternam" under "… I. oddíl" is
+  "Introitus: Requiem aeternam", number I, though "I. Introitus" has the
+  shape and the number of "I. oddíl".
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal

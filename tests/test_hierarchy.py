@@ -329,6 +329,34 @@ def test_display_name_after_the_parent_when_it_goes_on_as_the_parent_does():
     )
 
 
+WALKUERE = "Die Walküre, WWV 86B"
+WALKUERE_SCENE = f'{WALKUERE}: Akt II, Scene I "Nun zäume dein Roß, reisige Maid"'
+WALKUERE_PART = "Die Walküre: Act 2. “Mit tiefem Sinne … Was verlangst du?” (Wotan, Fricka)"
+
+
+def test_display_name_without_a_level_above_named_again():
+    # A part of a scene names the scene's act again, in English, after the
+    # opera's shortened title
+    above = (WALKUERE, f"{WALKUERE}: Akt II")
+    name = "“Mit tiefem Sinne … Was verlangst du?” (Wotan, Fricka)"
+    assert display_name(WALKUERE_PART, WALKUERE_SCENE, 2, above) == (name, None, None)
+    # Another act is no level above it
+    other = WALKUERE_PART.replace("Act 2.", "Act 3.")
+    assert display_name(other, WALKUERE_SCENE, 2, above)[0] == f"Act 3. {name}"
+
+
+def test_display_name_takes_its_own_number_before_a_level_above():
+    # "I. Introitus" has the shape and the number of "I. oddíl", but its "I."
+    # is the part's own number
+    requiem = "Requiem v B-moll, op. 89, B. 165"
+    title = f"{requiem}: I. oddíl: I. Introitus: Requiem aeternam"
+    assert display_name(title, f"{requiem}: I. oddíl", 1, (requiem,)) == (
+        "Introitus: Requiem aeternam",
+        1,
+        "I",
+    )
+
+
 @pytest.mark.parametrize(
     ("title", "parent", "key", "position", "expected"),
     [
@@ -1128,6 +1156,22 @@ def test_a_part_of_a_number_is_named_without_its_act_named_again(disc, number, t
     metadata = zauberfloete_passage(disc, number, title)
     act = "Akt I" if disc == 1 else "Akt II"
     assert (metadata["movement"], first_excerpt(metadata)) == (f"{act}: {excerpt}", excerpt)
+
+
+def test_a_part_named_without_a_level_above_it_names_it_once():
+    # The act a part of a scene names again is in the movement once, and a
+    # recording titled as the part names no excerpt, as the part's name is
+    # read without the act too
+    opera = work("o", WALKUERE)
+    act = work("a", f"{WALKUERE}: Akt II", parents=[link("o", opera.title, 2)])
+    scene = work("s", WALKUERE_SCENE, parents=[link("a", act.title, 2)])
+    part = work("p", WALKUERE_PART, parents=[link("s", scene.title, 2)])
+    metadata = tagged(part, part.title, {"o": opera, "a": act, "s": scene})
+    assert metadata["movement"] == (
+        'Akt II: Scene I "Nun zäume dein Roß, reisige Maid": “Mit tiefem Sinne … Was verlangst'
+        " du?” (Wotan, Fricka)"
+    )
+    assert first_excerpt(metadata) is None
 
 
 def test_only_the_level_by_its_own_number_is_left_out_of_a_part():

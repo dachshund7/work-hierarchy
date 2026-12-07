@@ -1033,11 +1033,6 @@ NOW = {
     },
     # Die Walküre, WWV 86B
     "a87e8996-da9e-49a8-80f2-c5d8342b67e6": {
-        # The act named again in its own words ("Act 2." for "Akt II"), and not the
-        # scene the part is of, as the titles of Die Zauberflöte's finales name their
-        # acts
-        "Die Walküre: Act 2. “Der alte Sturm, die alte Müh! … So ist es denn aus” (Wotan, Fricka)": "Act 2. “Der alte Sturm, die alte Müh! … So ist es denn aus” (Wotan, Fricka)",
-        "Die Walküre: Act 2. “Mit tiefem Sinne … Was verlangst du?” (Wotan, Fricka)": "Act 2. “Mit tiefem Sinne … Was verlangst du?” (Wotan, Fricka)",
         # Titled as an excerpt from its parent, so not starting with its parent's title
         "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt": "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt",
         "Excerpt from Die Walküre, WWV 86B: Akt III, Scene III, Wotans Abschied und Feuerzauber": "Excerpt from Die Walküre, WWV 86B: Akt III, Scene III, Wotans Abschied und Feuerzauber",
