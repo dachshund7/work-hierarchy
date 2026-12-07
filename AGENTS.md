@@ -131,7 +131,12 @@ the order in which `MainWindow.stop_network_requests` stops, and that
   sorcier and Le Sacre du printemps are titled in other languages than the
   work, or for a film or compilation ("Der Zauberlehrling: Hilferufe",
   "2001: The Beautiful Blue Danube Waltz (excerpt)"), so what's before a
-  separator isn't always the work.
+  separator isn't always the work. Three numbers of Die Zauberflöte's
+  finales are parts of its acts, read for the section of a part, which
+  follows the act in the movement: many of their titles name the act again,
+  in English ("Die Zauberflöte, K. 620: Act II. "Du also bist mein
+  Bräutigam?""). The test compares each title's excerpt, which for a work
+  performed whole is its movement.
   `tests/real_titles.py` says which section each title names, judged by a
   reader rather than by the rules, and lists in `NOW` the titles the plugin
   reads wrongly today, with what it gives. A change to how titles are read
@@ -166,7 +171,8 @@ aliases build their work nodes inline. A work ID in `TITLE_WORKS` saves the
 work's partial recordings too, with the works each performs, whose titles
 then need their sections in `tests/real_titles.py`, and the work with the
 names of its aliases, which the plugin has for a work performed whole once
-it's looked up. Many aliases are titles of tracks, sections and all
+it's looked up. A part of another work isn't looked up, so for one only
+the works above it are saved, as its recordings need them. Many aliases are titles of tracks, sections and all
 ("Piano Sonata in B minor, S. 178: Andante sostenuto"), not other names of
 the work.
 

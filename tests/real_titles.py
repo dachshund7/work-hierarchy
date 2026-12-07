@@ -2,8 +2,11 @@
 
 SECTIONS has each title of a recording of part of a work, as saved under
 fixtures/titles/ by scripts/fetch_fixtures.py, with the section it names:
-the text the plugin should write to movement. It's judged by a reader, not
-by the rules of hierarchy.py, so that it can say where they go wrong:
+the excerpt the plugin should read from it. That is the movement when the
+work is performed whole, and follows the levels above a part in the
+movement: "„O ew’ge Nacht“ (Tamino, Priester)" in "Akt I: „O ew’ge Nacht“
+(Tamino, Priester)". It's judged by a reader, not by the rules of
+hierarchy.py, so that it can say where they go wrong:
 
 - The section is what the title says of which part of the work the track
   is, after the work's title, its catalogue numbers and the separator, as
@@ -730,6 +733,42 @@ SECTIONS = {
         # Another work's track
         "Violent Delights: A Rose and Its Thorns": None,
     },
+    # Mozart: Die Zauberflöte, K. 620, three numbers of its finales, each a part of an act.
+    # What a title names after the act is a section of the number, which follows the act
+    # in the movement: "Akt I: „O ew’ge Nacht“ (Tamino, Priester)". Many name the act again,
+    # in English ("Act I, Scene XIV"), which is the act's, not the section's. A number is
+    # named by its first words, which are its first section's too: either reading is fair.
+    # Akt I. No. 8 Finale „Zum Ziele führt dich diese Bahn” (Knaben, Tamino, Stimmen, Sprecher)
+    "b660bb4b-bce2-3f82-ae6e-6f1f75e7304c": {
+        "Die Zauberflöte, K. 620: Act I, Scene XIV. Monologue": "Scene XIV. Monologue",
+        "Die Zauberflöte: Akt I. „Zum Ziele führt dich diese Bahn“": ("„Zum Ziele führt dich diese Bahn“", None),
+        "Die Zauberflöte: Akt I. „Zum Ziele führt dich diese Bahn”": ("„Zum Ziele führt dich diese Bahn”", None),
+        "Die Zauberflöte: Komm Tamino\" (Erster Knabe, Tamino)": "Komm Tamino\" (Erster Knabe, Tamino)",
+    },
+    # Akt I. „Zurück!” … „Zurück?” … „Wo willst du kühner Fremdling hin?” … „O ewige Nacht”
+    # (Priester, Tamino)
+    "c75b9ad8-afbe-367f-b8e5-9fc859427927": {
+        "Die Zauberflöte: Act I. \"O ew'ge Nacht\" (Tamino, Priests)": "\"O ew'ge Nacht\" (Tamino, Priests)",
+        "Die Zauberflöte: Akt I. „O ew’ge Nacht“ (Tamino, Priester)": "„O ew’ge Nacht“ (Tamino, Priester)",
+    },
+    # Akt II. No. 21 Finale „Bald prangt, den Morgen zu verkünden” … „Du also bist mein
+    # Bräutigam” (Drei Knaben, Pamina)
+    "41ede35c-c4bd-3ca2-98bb-3931fe674747": {
+        "Die Zauberflöte, K. 620, Act 2: \"Bald prangt, den Morgen zu verkünden\"": ("\"Bald prangt, den Morgen zu verkünden\"", None),
+        "Die Zauberflöte, K. 620, Act 2: \"Du also bist mein Bräutigam?\"": "\"Du also bist mein Bräutigam?\"",
+        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)": ("Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)", None),
+        # The number by its first words and its last
+        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"": ("Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"", None),
+        "Die Zauberflöte, K. 620: Act II, Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)": "Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)",
+        # One of the number's aliases, of a recording linked to the whole number first
+        "Die Zauberflöte, K. 620: Act II, Scene XXVI. No. 21 Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)": None,
+        "Die Zauberflöte, K. 620: Act II. \"Du also bist mein Bräutigam?\"": "\"Du also bist mein Bräutigam?\"",
+        "Die Zauberflöte, K. 620: Du Also Bist Mein Bräutigam?": "Du Also Bist Mein Bräutigam?",
+        "Die Zauberflöte: Act 2 - \"Du also bist mein Bräutigam\"": "\"Du also bist mein Bräutigam\"",
+        "Die Zauberflöte: Akt II. Nr. 21 Finale „Bald prangt, den Morgen zu verkünden“ (Drei Knaben, Pamina)": ("Nr. 21 Finale „Bald prangt, den Morgen zu verkünden“ (Drei Knaben, Pamina)", None),
+        "Die Zauberflöte: Akt II. Nr. 21 Finale „Holdes Mädchen, sieh uns an!“ (Drei Knaben, Pamina)": "Nr. 21 Finale „Holdes Mädchen, sieh uns an!“ (Drei Knaben, Pamina)",
+        "Die Zauberflöte: II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”": "27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”",
+    },
 }
 
 NOW = {
@@ -790,6 +829,25 @@ NOW = {
         # A compilation before the separator, taken for the work's title in another
         # language, and what the track is after it for a section
         "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
+    },
+    # Mozart: Die Zauberflöte, K. 620, three numbers of its finales, each a part of an act.
+    # The act named again in other words, after the opera's title, taken for part of the
+    # section: the movement names the act twice, as in "Akt II: Act II. „Du also…“"
+    "b660bb4b-bce2-3f82-ae6e-6f1f75e7304c": {
+        "Die Zauberflöte, K. 620: Act I, Scene XIV. Monologue": "Act I, Scene XIV. Monologue",
+    },
+    "c75b9ad8-afbe-367f-b8e5-9fc859427927": {
+        "Die Zauberflöte: Act I. \"O ew'ge Nacht\" (Tamino, Priests)": "Act I. \"O ew'ge Nacht\" (Tamino, Priests)",
+    },
+    "41ede35c-c4bd-3ca2-98bb-3931fe674747": {
+        "Die Zauberflöte, K. 620, Act 2: \"Bald prangt, den Morgen zu verkünden\"": "Act 2: \"Bald prangt, den Morgen zu verkünden\"",
+        "Die Zauberflöte, K. 620, Act 2: \"Du also bist mein Bräutigam?\"": "Act 2: \"Du also bist mein Bräutigam?\"",
+        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)": "Act II, Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)",
+        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"": "Act II, Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"",
+        "Die Zauberflöte, K. 620: Act II, Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)": "Act II, Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)",
+        "Die Zauberflöte, K. 620: Act II. \"Du also bist mein Bräutigam?\"": "Act II. \"Du also bist mein Bräutigam?\"",
+        "Die Zauberflöte: Act 2 - \"Du also bist mein Bräutigam\"": "Act 2 - \"Du also bist mein Bräutigam\"",
+        "Die Zauberflöte: II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”": "II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”",
     },
 }
 # fmt: on

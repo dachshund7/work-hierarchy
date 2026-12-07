@@ -10,7 +10,10 @@ that fixed some titles often broke others no one had tried.
 Here every title of every partial recording of a few works like it, saved
 under fixtures/titles/ by scripts/fetch_fixtures.py with the works each
 recording performs, is read as the plugin reads it in Picard and compared
-with the section real_titles.py says it names. A change to the rules fails
+with the section real_titles.py says it names. Three numbers of Die
+Zauberflöte's finales, parts of its acts, are read the other way the
+plugin reads titles, for the section of a part (see
+hierarchy.with_excerpts). A change to the rules fails
 the test with the real titles it fixes and the ones it breaks, to be
 recorded in real_titles.NOW. To see the score:
 
@@ -36,23 +39,40 @@ def fetched_recordings(work_id):
     return by_title
 
 
+def work_title(work_id):
+    """The work's title, as the recordings performing it give it.
+
+    A part, as each number of Die Zauberflöte is, isn't looked up, so it
+    has no fixture of its own.
+    """
+    return next(
+        rel["work"]["title"]
+        for recording in load_fixture(f"titles/{work_id}")
+        for rel in recording["relations"]
+        if rel["work"]["id"] == work_id
+    )
+
+
 def section_of(recording):
     """The section the plugin reads from a recording's title, as process_track tags it.
 
     With every work the recording performs, as Picard's release gives
-    them, and the work itself as its lookup gives it. A recording of
-    several works names none, as its title names them all: "Wien - Medley"
-    is linked to "An der schönen blauen Donau, op. 314" and five songs.
-    Its `movement` tag can be another work's part, as "Les Noces: Part 1,
-    Scene 1…" is of "Ansermet and Stravinsky", but no section is read.
+    them, and the works the plugin looks up for it. The section is the
+    segment's excerpt, which is the movement when the work is performed
+    whole, and follows the levels above a part ("Akt I: „O ew’ge Nacht“
+    (Tamino, Priester)"). A recording of several works names none, as its
+    title names them all: "Wien - Medley" is linked to "An der schönen
+    blauen Donau, op. 314" and five songs. Its `movement` tag can be
+    another work's part, as "Les Noces: Part 1, Scene 1…" is of "Ansermet
+    and Stravinsky", but no section is read.
     """
     metadata = FakeMetadata()
     segments = tag(metadata, performances(recording), ALL_WORKS, recording["title"])
+    tagged = json.loads(metadata[JSON_TAG])["segments"]
     if len(segments) != 1:
-        tagged = json.loads(metadata[JSON_TAG])["segments"]
         assert all(segment["excerpt"] is None for segment in tagged), recording["title"]
         return None
-    return metadata.get("movement")
+    return tagged[0]["excerpt"]
 
 
 def read(recordings):
@@ -91,7 +111,6 @@ def test_every_title_names_a_section_or_none(work_id):
 
 @pytest.mark.parametrize("work_id", sorted(SECTIONS))
 def test_real_titles_are_read_as_recorded(work_id):
-    work = ALL_WORKS[work_id]
     recordings = fetched_recordings(work_id)
     wrong_now = NOW.get(work_id, {})
     score: Counter[str] = Counter()
@@ -108,7 +127,7 @@ def test_real_titles_are_read_as_recorded(work_id):
         elif section != wrong_now[title]:
             changes.append(f"Still {result}, update NOW: {title!r} gives {section!r}")
     print(
-        f"\n{work.title}: {score['right']} right, {score['missed']} missed,"
+        f"\n{work_title(work_id)}: {score['right']} right, {score['missed']} missed,"
         f" {score['wrong']} wrong, of {len(SECTIONS[work_id])} titles"
     )
     assert not changes, "\n".join(changes)

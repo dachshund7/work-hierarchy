@@ -76,7 +76,11 @@ WORKS = [
 # titled in another language than the work, or for the film or compilation
 # they're from: "Der Zauberlehrling: Hilferufe", "Fantasia 2000: The
 # Sorcerer's Apprentice (excerpt)". Le Sacre has two parts, but some
-# recordings are linked to the whole work.
+# recordings are linked to the whole work. Last, three numbers of Die
+# Zauberflöte's finales, parts of its acts, whose sections are read as a
+# part's are, after the act ("Akt I: „O ew’ge Nacht“"): the plugin
+# doesn't look a part up, so only their recordings are saved, and the act
+# and opera they need are looked up for them.
 TITLE_WORKS = [
     "df6d181d-989e-3aa7-a1e5-63cfd6b9f048",  # Sonata for Piano in B minor, S. 178
     "d9d35627-5442-4bff-8a29-b1b67a3ab021",  # Sibelius: Sinfonia nro 7 C-duuri, op. 105
@@ -87,6 +91,9 @@ TITLE_WORKS = [
     "6763c20d-f2df-3347-8a0e-7abad42a5a56",  # An der schönen blauen Donau, op. 314
     "39c69a8c-9279-320e-b90e-c3ff4217c293",  # L’Apprenti sorcier
     "54dacada-b00c-34b6-bbbb-e89855c7219f",  # Le Sacre du printemps
+    "b660bb4b-bce2-3f82-ae6e-6f1f75e7304c",  # Die Zauberflöte: Akt I. No. 8 Finale „Zum Ziele …”
+    "c75b9ad8-afbe-367f-b8e5-9fc859427927",  # Die Zauberflöte: Akt I. „Zurück!” … „O ewige Nacht”
+    "41ede35c-c4bd-3ca2-98bb-3931fe674747",  # Die Zauberflöte: Akt II. No. 21 Finale „Bald prangt”
 ]
 
 # The inc parameters Picard 3.0 uses for a release lookup with track
@@ -281,7 +288,7 @@ def _performed_work(work: dict) -> dict:
     return {**_only(work, WORK_KEYS), "relations": relations}
 
 
-def save_titles(path: Path, work_id: str, recordings: list[dict]) -> None:
+def save_titles(path: Path, work_id: str, recordings: list[dict]) -> list[dict]:
     """Save each recording of part of a work, one a line, with the works it performs.
 
     One a line, sorted by title, so that a fetch shows in the diff which
@@ -306,6 +313,7 @@ def save_titles(path: Path, work_id: str, recordings: list[dict]) -> None:
     saved.sort(key=lambda recording: (recording["title"], recording["id"]))
     lines = ",\n".join(json.dumps(recording, ensure_ascii=False) for recording in saved)
     path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    return saved
 
 
 def main() -> None:
@@ -317,9 +325,30 @@ def main() -> None:
     # its aliases, as A Liszt Recital does Liszt's sonata, rather than look
     # it up again without them
     for work_id in TITLE_WORKS:
-        works[work_id] = fetch_work(work_id, aliases=True)
-        save_titles(TITLES_DIR / file_name(work_id), work_id, recordings_of(work_id))
-        print(f"  titles of {works[work_id].title}")
+        recordings = save_titles(TITLES_DIR / file_name(work_id), work_id, recordings_of(work_id))
+        work = WorkInfo.from_json(
+            next(
+                rel["work"]
+                for recording in recordings
+                for rel in recording["relations"]
+                if rel["work"]["id"] == work_id
+            )
+        )
+        print(f"titles of {work.title}")
+        # The plugin looks a work up for its aliases when it's the work, but
+        # not a part of another, as each number of Die Zauberflöte is
+        if work.parent() is None:
+            works[work_id] = fetch_work(work_id, aliases=True)
+        # And the works the plugin needs for the titles it reads, those of
+        # the recordings of this work alone: a part's act and opera
+        look_up(
+            (
+                recording
+                for recording in recordings
+                if {rel["work"]["id"] for rel in recording["relations"]} == {work_id}
+            ),
+            works,
+        )
 
     for name, release_id in RELEASES.items():
         release = trim(get(f"release/{release_id}", RELEASE_INC))
