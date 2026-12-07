@@ -482,6 +482,12 @@ def _update_standalone_track(track, write_tags, segments, credits):
     a file's deleted tags when it updates the file. The plugin never deletes
     credits, so the deletion was made in Picard: undone, a file of that
     recording with a writer would be saved with it after all.
+
+    The track keeps its cover art, which the original metadata doesn't
+    have: Picard gathers there the covers of all the track's files. Copied
+    with the tags, they would be given to every file, so two files of
+    "Akt I: No. 1 Introduktion" with a cover each would both be saved with
+    both, and a cover added to the track in Picard meanwhile would be lost.
     """
     loaded = Metadata(track.orig_metadata)
     _run_scripts(track, loaded)
@@ -505,7 +511,9 @@ def _update_standalone_track(track, write_tags, segments, credits):
                     else:
                         _remove(file.metadata, name)
     write_tags(track.orig_metadata, segments)
-    track.metadata.copy(track.orig_metadata)
+    images = track.metadata.images
+    track.metadata.copy(track.orig_metadata, copy_images=False)
+    track.metadata.images = images
     _run_scripts(track, track.metadata)
     track.metadata.update(changes)
     found = {name for name in loaded.deleted_tags if name in track.metadata}

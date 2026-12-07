@@ -9,9 +9,12 @@ from unittest.mock import MagicMock
 
 import pytest
 from picard.album import AlbumStatus, NatAlbum
+from picard.coverart.image import CoverArtImage
+from picard.coverart.setters import CoverArtSetter, CoverArtSetterMode
 from picard.file import File
 from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
+from picard.util.imagelist import ImageList
 from PyQt6 import QtNetwork
 from support import load_fixture, load_work, start_album_load, without_credits
 from support import recording as fixture_recording
@@ -91,6 +94,35 @@ def load_standalone_with_file(picard_env, recording, path, tags=None):
     t.files.append(file)
     t._recording_request_finished(recording, None, None)
     return t, file
+
+
+def cover(colour):
+    """A cover of one pixel: Picard tells images apart by their data."""
+    palette = bytes([colour] * 3) + b"\xff\xff\xff"
+    pixel = b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+    return CoverArtImage(data=b"GIF89a\x01\x00\x01\x00\x80\x00\x00" + palette + pixel)
+
+
+def load_standalone_with_covers(picard_env, recording, tmp_path):
+    """A standalone recording with two files, each with its own cover, and the covers.
+
+    The files are attached once the track has loaded, as Picard attaches
+    them (Tagger.move_file_to_nat). The track's original metadata then
+    has the covers of all its files, in no order, and the track and the
+    files none to save, which leaves each file the cover it has.
+    """
+    t = standalone_track(picard_env, recording)
+    t._recording_request_finished(recording, None, None)
+    covers = [cover(0), cover(1)]
+    files = []
+    for name, image in zip(("a.flac", "b.flac"), covers, strict=True):
+        file = File(str(tmp_path / name))
+        file.orig_metadata.images = ImageList([image])
+        file.metadata.images = ImageList([image])
+        t.add_file(file)
+        files.append(file)
+    assert set(t.orig_metadata.images) == set(covers)
+    return t, files, covers
 
 
 def test_album_waits_for_work_lookups(picard_env):
@@ -1124,6 +1156,33 @@ def test_standalone_recording_files_get_the_section_its_lookups_find(
     assert file.metadata["movement"] == "II. Vivacissimo; Adagio"
     assert file.metadata["showmovement"] == "1"
     assert not {"movement", "showmovement"} & file.metadata.deleted_tags
+
+
+def test_standalone_recording_files_keep_their_own_covers(picard_env, tmp_path):
+    t, files, covers = load_standalone_with_covers(picard_env, zauberfloete_recording(), tmp_path)
+    assert not t.metadata.images
+
+    picard_env.web.serve()
+
+    assert t.metadata["movementtotal"] == "31"
+    # Not each other's, which the track's original metadata has together
+    assert not t.metadata.images
+    assert [list(file.metadata.images) for file in files] == [[], []]
+    assert set(t.orig_metadata.images) == set(covers)
+
+
+def test_standalone_recording_keeps_the_cover_added_while_looking_up(picard_env, tmp_path):
+    t, files, covers = load_standalone_with_covers(picard_env, zauberfloete_recording(), tmp_path)
+    new = cover(2)
+    assert CoverArtSetter(CoverArtSetterMode.REPLACE, new, t).set_coverart()
+    assert list(t.metadata.images) == [new]
+
+    picard_env.web.serve()
+
+    assert t.metadata["movementtotal"] == "31"
+    assert list(t.metadata.images) == [new]
+    assert [list(file.metadata.images) for file in files] == [[new], [new]]
+    assert set(t.orig_metadata.images) == set(covers)
 
 
 def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
