@@ -246,7 +246,8 @@ def is_catch_all(disambiguation: str) -> bool:
 
 
 #: Names an artist node of the web service: its name and sort name, as the
-#: tags should have them.
+#: tags should have them, their punctuation converted if Picard converts
+#: its own (see apply_tags).
 ArtistNamer = Callable[[Mapping[str, Any]], "tuple[str, str]"]
 
 
@@ -956,12 +957,27 @@ def _in_title_order(segments: Sequence[Segment]) -> list[Segment]:
     return [segment for _, segment in sorted(numbered, key=lambda item: item[0][1])]
 
 
-def to_json(segments: Sequence[Segment]) -> str:
+def to_json(segments: Sequence[Segment], convert: Callable[[str], str] | None = None) -> str:
+    """The work_hierarchy tag of some segments, every string in it passed
+    through ``convert``, if given (see apply_tags)."""
     document = {
         "version": FORMAT_VERSION,
         "segments": [segment.to_json() for segment in segments],
     }
+    if convert is not None:
+        document = _convert_strings(document, convert)
     return json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+
+
+def _convert_strings(value: Any, convert: Callable[[str], str]) -> Any:
+    """A JSON value with its strings, but not its keys, passed through ``convert``."""
+    if isinstance(value, str):
+        return convert(value)
+    if isinstance(value, dict):
+        return {key: _convert_strings(item, convert) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_convert_strings(item, convert) for item in value]
+    return value
 
 
 def inherited_composers(segments: Sequence[Segment]) -> tuple[Artist, ...]:
@@ -1207,6 +1223,7 @@ def apply_tags(
     recording_title: str | None = None,
     *,
     performed: Sequence[Performance],
+    convert: Callable[[str], str] | None = None,
 ) -> None:
     """Write the work, movement and work_hierarchy tags, and inherited credits.
 
@@ -1219,15 +1236,27 @@ def apply_tags(
     the recording's performances that ``segments`` were resolved from.
     Movements read from titles are given in the order of their numbers
     there too (see _in_title_order).
+
+    ``convert``, if given, converts the text of the work, movement and
+    work_hierarchy tags, for Picard's "Convert Unicode punctuation
+    characters to ASCII": Picard converts its own tags before the plugin
+    writes these, so the section of "Piano Sonata in B minor, S. 178" a
+    title names would otherwise keep its dash, as "II. Grandioso –
+    Recitativo". The work_hierarchy tag's titles are converted too, so they
+    still match the work and movement tags, and its JSON stays valid where a
+    quote becomes '"'. Artists come named with their punctuation converted
+    (see ArtistNamer), so an inherited one is still added once by name.
     """
     segments = _in_title_order(with_excerpts(segments, recording_title))
-    from_titles = title_tags(segments, recording_title)
+    tags = title_tags(segments, recording_title) or (standard_tags(segments) if segments else None)
+    if tags is not None and convert is not None:
+        movement = tags.movement and convert(tags.movement)
+        tags = replace(tags, work=tuple(map(convert, tags.work)), movement=movement)
+    _write_standard_tags(metadata, tags)
     if segments:
-        _write_standard_tags(metadata, from_titles or standard_tags(segments))
-        metadata[JSON_TAG] = to_json(segments)
+        metadata[JSON_TAG] = to_json(segments, convert)
     else:
         metadata.delete(JSON_TAG)
-        _write_standard_tags(metadata, from_titles)
     apply_composer_tags(metadata, segments)
     apply_writer_tags(metadata, segments, performed)
     apply_lyricist_tags(metadata, segments, performed)

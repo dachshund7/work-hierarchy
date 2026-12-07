@@ -1630,6 +1630,38 @@ def test_apply_tags():
     assert metadata.deleted == set()
 
 
+#: As Picard's asciipunct converts the punctuation of these fixtures
+ASCII_PUNCTUATION = str.maketrans({"–": "-", "„": '"', "“": '"', "”": '"'})
+
+
+def ascii_punctuation(text):
+    return text.translate(ASCII_PUNCTUATION)
+
+
+def test_apply_tags_converts_the_text_it_writes():
+    # The dash of the section a title names, as "Piano Sonata in B minor,
+    # S. 178: II. Grandioso – Recitativo –" does
+    metadata = FakeMetadata()
+    node = recording("liszt_recital", 1, 2)
+    in_track = performances(node)
+    segments = resolve(in_track, ALL_WORKS).segments
+    apply_tags(metadata, segments, node["title"], performed=in_track, convert=ascii_punctuation)
+    assert metadata["movement"] == "II. Grandioso - Recitativo"
+    # The work_hierarchy tag's too, so they still match
+    assert first_excerpt(metadata) == metadata["movement"]
+
+    # Quotes, which the JSON then escapes
+    in_track = performances(recording("zauberfloete", 1, 2))
+    segments = resolve(in_track, ALL_WORKS).segments
+    apply_tags(metadata, segments, performed=in_track, convert=ascii_punctuation)
+    movement = 'Akt I: No. 1 Introduktion "Zu Hilfe! Zu Hilfe!" (Tamino, Damen)'
+    assert metadata["movement"] == movement
+    number = json.loads(metadata[JSON_TAG])["segments"][0]["path"][-1]
+    assert number["title"] == (
+        'Die Zauberflöte: Akt I. No. 1 Introduktion "Zu Hilfe! Zu Hilfe!" (Tamino, Damen)'
+    )
+
+
 def test_workid_variable_has_the_ids_of_the_works():
     # The suite's, though musicbrainz_workid has its two movements'
     metadata = FakeMetadata()

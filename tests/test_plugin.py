@@ -254,6 +254,42 @@ def test_section_of_a_work_without_parts_is_named_after_its_recording(picard_env
 MOZART_ID = "b972f589-fb0e-474e-b64a-803b0364fa75"
 
 
+def hyphenated_mozart(work):
+    """Mozart's name with a Unicode hyphen, U+2010, as MusicBrainz writes
+    Rimsky-Korsakov's."""
+    for rel in work.get("relations", ()):
+        artist = rel.get("artist")
+        if artist and artist.get("id") == MOZART_ID:
+            artist["name"] = "Wolfgang\u2010Amadeus Mozart"
+            artist["sort-name"] = "Mozart, Wolfgang\u2010Amadeus"
+
+
+def test_punctuation_is_converted_as_picard_converts_its_own(picard_env):
+    picard_env.settings["convert_punctuation"] = True
+    album = start_album_load(load_fixture("liszt_recital"))
+    picard_env.web.serve()
+
+    # The section the title names, "II. Grandioso – Recitativo"
+    t = track(album, 1, 2)
+    assert t.metadata["movement"] == "II. Grandioso - Recitativo"
+    [segment] = json.loads(t.metadata["work_hierarchy"])["segments"]
+    assert segment["excerpt"] == "II. Grandioso - Recitativo"
+
+    # The composer inherited from the opera, named as Picard names one it
+    # tags itself
+    album = start_album_load(zauberfloete_with_unlinked_composer())
+    picard_env.web.serve(edit=hyphenated_mozart)
+    assert tags(track(album, 1, 2), "work", "movement", "composer", "composersort") == {
+        "work": ["Die Zauberflöte, K. 620"],
+        "movement": ['Akt I: No. 1 Introduktion "Zu Hilfe! Zu Hilfe!" (Tamino, Damen)'],
+        "composer": ["Wolfgang-Amadeus Mozart"],
+        "composersort": ["Mozart, Wolfgang-Amadeus"],
+    }
+    document = track(album, 1, 2).metadata["work_hierarchy"]
+    assert not {"„", "“", "”", "\u2010"} & set(document)
+    json.loads(document)
+
+
 def zauberfloete_with_unlinked_composer(credits=("composer",)):
     """The release, with the composer, or other ``credits``, of track 1/2's number removed."""
     release = load_fixture("zauberfloete")

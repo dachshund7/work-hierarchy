@@ -6,9 +6,11 @@ import weakref
 from functools import partial
 
 from picard.album_requests import TaskType
+from picard.config import get_config
 from picard.metadata import Metadata
 from picard.plugin3.api import PluginApi
 from picard.track import NonAlbumTrack
+from picard.util.textencoding import asciipunct
 from PyQt6.QtNetwork import QNetworkReply
 
 from .hierarchy import (
@@ -52,19 +54,34 @@ def picard_names(artist):
     return alias.name, alias.sort_name
 
 
+def picard_punctuation():
+    """How Picard converts the punctuation of its tags: asciipunct with
+    "Convert Unicode punctuation characters to ASCII" on, else None."""
+    return asciipunct if get_config().setting["convert_punctuation"] else None
+
+
 class WorkStore:
     """Looks up works on MusicBrainz, sharing results between lookups.
 
     Concurrent requests for the same work (albums of the same opera, say)
     are merged into one, and results are cached for a while. The cache keeps
     the responses, and their artists are named each time they're read, so
-    a change to Picard's options for translating names applies right away.
+    a change to Picard's options for translating names applies right away,
+    and so does one to its option for converting punctuation, given by
+    ``punctuation`` as picard_punctuation gives it.
     """
 
-    def __init__(self, cache_seconds=CACHE_SECONDS, clock=time.monotonic, name_artist=main_names):
+    def __init__(
+        self,
+        cache_seconds=CACHE_SECONDS,
+        clock=time.monotonic,
+        name_artist=main_names,
+        punctuation=lambda: None,
+    ):
         self._cache_seconds = cache_seconds
         self._clock = clock
         self._name_artist = name_artist
+        self._punctuation = punctuation
         self._works = {}  # work ID -> (time fetched, response)
         self._pending = {}  # work ID -> callbacks waiting for it
         self._api = None
@@ -77,10 +94,12 @@ class WorkStore:
 
         The failure is logged the first time, as the namer, picard_names,
         relies on Picard's internals, and every name would then be
-        untranslated.
+        untranslated. Their punctuation is converted as Picard converts its
+        tags', so an artist the plugin adds, such as a composer inherited
+        from a parent work, is named as Picard names one it tags itself.
         """
         try:
-            return self._name_artist(artist)
+            names = self._name_artist(artist)
         except Exception:
             api = self._api
             if not self._naming_failure_logged and api is not None:
@@ -89,7 +108,9 @@ class WorkStore:
                     "Could not name artists as Picard does, so their main names are used: %s",
                     traceback.format_exc(),
                 )
-            return main_names(artist)
+            names = main_names(artist)
+        convert = self._punctuation()
+        return names if convert is None else (convert(names[0]), convert(names[1]))
 
     def works(self, work_ids):
         """The cached works among some IDs, as a mapping from ID to WorkInfo.
@@ -209,7 +230,7 @@ class WorkStore:
                 api.logger.error("%s", traceback.format_exc())
 
 
-_store = WorkStore(name_artist=picard_names)
+_store = WorkStore(name_artist=picard_names, punctuation=picard_punctuation)
 
 
 class AncestorLookup:
@@ -373,7 +394,12 @@ def process_track(api, track, metadata, track_node, release_node=None):
     # It needs no lookups
     apply_recording_date(metadata, recording)
     performed = performances(recording, _store.name_artist)
-    write_tags = partial(apply_tags, recording_title=recording.get("title"), performed=performed)
+    write_tags = partial(
+        apply_tags,
+        recording_title=recording.get("title"),
+        performed=performed,
+        convert=picard_punctuation(),
+    )
     if isinstance(track, NonAlbumTrack):
         _tag_standalone(api, track, metadata, performed, write_tags)
     else:

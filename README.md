@@ -434,6 +434,14 @@ The rules:
   of its own for players that group tracks by it; as a variable, it isn't
   written to files otherwise. It isn't set when `work` is read from titles,
   which names no work on MusicBrainz, or when there are no works.
+- With **Options → Metadata → "Convert Unicode punctuation characters to
+  ASCII"** on, the plugin converts what it writes as Picard converts its own
+  tags. Picard converts them before plugins run, so `movement` would
+  otherwise keep the dash of "II. Grandioso – Recitativo" and the quotes of
+  „Zu Hilfe! Zu Hilfe!”, and an inherited composer with a Unicode hyphen
+  in their name, as MusicBrainz writes Rimsky‐Korsakov's, would keep it.
+  The titles and names in `work_hierarchy` are converted too, so they still
+  match `work`, `movement` and the credit tags.
 
 Tagger scripts run after the plugin has finished, so they can use all of
 these tags.
