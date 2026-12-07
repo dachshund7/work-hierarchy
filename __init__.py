@@ -24,12 +24,16 @@ from .hierarchy import (
 try:
     from picard.mbjson import _translate_artist_node
 except ImportError:
-    # Internal to Picard, so a later version could lose it.
+    # Internal to Picard, so a later version could lose it (see picard_names).
     _translate_artist_node = None
 
 #: How long looked-up works are reused before being requested again, so
 #: corrections made on MusicBrainz show up when an album is refreshed.
 CACHE_SECONDS = 10 * 60
+
+#: Whether picard_names has logged that Picard's function failed: once is
+#: enough, as it then fails for every artist.
+_translation_failure_logged = False
 
 
 def picard_names(artist):
@@ -40,15 +44,25 @@ def picard_names(artist):
     web service only gives the aliases of related artists in some lookups,
     and never in work lookups, so a composer with a name in another script
     is often only translated from its sort name ("Tchaikovsky, Pyotr
-    Ilyich"). Picard's function is internal, so the main names are used if
-    it fails.
+    Ilyich"). Picard's function is internal, so a later Picard could lose
+    or change it. Either way the main names are used, which is logged the
+    first time: had a lost function quietly given them, every name would be
+    untranslated with nothing in the log to say why.
     """
-    if _translate_artist_node is None:
-        return main_names(artist)
+    global _translation_failure_logged
     try:
+        if _translate_artist_node is None:
+            raise ImportError("This Picard has no picard.mbjson._translate_artist_node")
         alias = _translate_artist_node(artist)
         return alias.name, alias.sort_name
     except Exception:
+        api = _store._api
+        if not _translation_failure_logged and api is not None:
+            _translation_failure_logged = True
+            api.logger.warning(
+                "Could not name artists as Picard does, so their main names are used: %s",
+                traceback.format_exc(),
+            )
         return main_names(artist)
 
 

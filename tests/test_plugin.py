@@ -357,6 +357,27 @@ def test_inherited_composers_are_named_as_picard_names_composers(picard_env):
     assert names == {("Wolfgang Amadeus Mozart", "Mozart, Wolfgang Amadeus")}
 
 
+def _changed_translate_artist_node(artist):
+    raise TypeError("changed")
+
+
+# As a later Picard could change its internal function, or lose it
+@pytest.mark.parametrize("translate", [_changed_translate_artist_node, None])
+def test_artists_get_their_main_names_if_picard_cannot_name_them(
+    picard_env, monkeypatch, caplog, translate
+):
+    monkeypatch.setattr(picard_env.module, "_translate_artist_node", translate)
+    monkeypatch.setattr(picard_env.module, "_translation_failure_logged", False)
+    album = start_album_load(zauberfloete_with_unlinked_composer())
+    picard_env.web.serve(edit=cyrillic_mozart)
+
+    assert track(album, 1, 2).metadata.getall("composer") == ["Вольфганг Амадей Моцарт"]
+    # Logged once, though it failed for every artist
+    failures = [r for r in caplog.records if "Could not name artists" in r.getMessage()]
+    assert len(failures) == 1
+    assert plugin_errors(caplog) == []
+
+
 def test_lyricist_is_inherited_by_sung_works(picard_env):
     album = start_album_load(load_fixture("zauberfloete"))
     picard_env.web.serve()
