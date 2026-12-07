@@ -890,13 +890,14 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
     B-flat major, op. 60: I. Adagio", part of "…: I. Adagio – Allegro
     vivace", gives "Adagio".
 
-    Several movements are named in the order of their numbers, the first
-    one's being the movementnumber (see _in_title_order).
+    Several movements are named in the order the segments are in, the
+    first one's being the movementnumber: apply_tags puts them in the order
+    of their numbers (see _in_title_order).
     """
     if segments:
         if not _unlinked(segments):
             return None
-        titles = [segment.performed.title for segment in _in_title_order(segments)]
+        titles = [segment.performed.title for segment in segments]
     elif recording_title:
         titles = [recording_title]
     else:
@@ -1188,7 +1189,7 @@ def apply_writer_tags(
     a recording linked to a song and to a verse of it has a segment for the
     verse alone (see resolve), but Picard tags the song's writer too.
     """
-    tagged = [artist for performance in performed for artist in performance.work.writers or ()]
+    tagged = [artist for performance in performed for artist in performance.work.writers]
     _add_artists_by_name(metadata, "writer", "~writersort", inherited_writers(segments), tagged)
 
 
@@ -1207,7 +1208,7 @@ def apply_lyricist_tags(
         artist
         for performance in performed
         if INSTRUMENTAL_ATTRIBUTE not in performance.attributes
-        for artist in performance.work.lyricists or ()
+        for artist in performance.work.lyricists
     ]
     inherited = inherited_lyricists(segments)
     _add_artists_by_name(metadata, "lyricist", "~lyricistsort", inherited, tagged)
@@ -1556,7 +1557,7 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
     return bool(name and name != own_name and not _names_only(name, "" if whole else work_title))
 
 
-def _part_after_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> tuple[str, bool]:
+def _part_after_work(title: str, work_title: str, aliases: Sequence[str]) -> tuple[str, bool]:
     """What a recording's title names after a work's title, and whether it quoted the whole title.
 
     Strips any trailing continuation dash and, when a comma ends the work's
@@ -1652,17 +1653,17 @@ def _ends_with_catalogue_numbers(text: str) -> bool:
 def _after_brackets(text: str) -> str:
     """A text without any bracketed groups it starts with, or "" if one isn't closed."""
     while text.lstrip().startswith(tuple(_OPENING_BRACKETS)):
-        depth = 0
-        for i, char in enumerate(text):
-            if char in _OPENING_BRACKETS:
-                depth += 1
-            elif char in _CLOSING_BRACKETS:
-                depth -= 1
-                if depth == 0:
-                    text = text[i + 1 :]
-                    break
-        else:
+        end = next(
+            (
+                i
+                for i, (char, depth) in enumerate(_bracket_depths(text))
+                if char in _CLOSING_BRACKETS and not depth
+            ),
+            None,
+        )
+        if end is None:
             return ""
+        text = text[end + 1 :]
     return text.lstrip()
 
 
@@ -1685,7 +1686,7 @@ def _names_only(name: str, work_title: str) -> bool:
     )
 
 
-def _without_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> str:
+def _without_work(title: str, work_title: str, aliases: Sequence[str]) -> str:
     """A title read as "<Work>: <Part>" or "<Work> - <Part>", without the work.
 
     For a title that doesn't start with the work's title as MusicBrainz
@@ -1766,19 +1767,15 @@ def _without_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> s
     i = _find_outside_brackets(title, ": ")
     if i != -1:
         before, rest = title[:i], title[i + len(": ") :].strip()
-        if _LIST_SEPARATOR_RE.search(_outside_brackets(before)):
-            return ""
     else:
         i = _find_outside_brackets(title, " - ")
         if i == -1:
             return ""
         before, rest = title[:i], title[i + len(" - ") :].strip()
-        if (
-            before.rstrip().endswith(tuple(_CLOSING_BRACKETS))
-            or _has_part_number(before)
-            or _LIST_SEPARATOR_RE.search(_outside_brackets(before))
-        ):
+        if before.rstrip().endswith(tuple(_CLOSING_BRACKETS)) or _has_part_number(before):
             return ""
+    if _LIST_SEPARATOR_RE.search(_outside_brackets(before)):
+        return ""
     if _quoting(rest, work_title) or _starts_with_title_before_bracket(rest, work_title):
         return _without_work(rest, work_title, aliases)
     # The aliases that what's before the separator is, shortened or not
@@ -1968,20 +1965,11 @@ def _has_further_on(text: str, work_title: str) -> bool:
     taken to quote "Prelude and Fugue in C major, BWV 846", nor "Act I.
     Prologue" to quote "I Pagliacci".
     """
-    title_words = _WORD_RE.findall(work_title)
-    if not title_words:
-        return False
-    one_word = len(title_words) == 1
     for i, match in enumerate(_WORD_RE.finditer(text)):
         if not i or _bracket_depth(text[: match.start()]):
             continue
         tail = text[match.start() :]
-        end, whole = _parent_prefix(tail, work_title)
-        if end and (whole or len(_WORD_RE.findall(tail[:end])) >= 2):
-            return True
-        if _is_title(tail, work_title) and (
-            one_word or len(_WORD_RE.findall(_outside_brackets(tail))) >= 2
-        ):
+        if _starts_with_name(tail, work_title) or _is_name_of(tail, work_title):
             return True
     return False
 

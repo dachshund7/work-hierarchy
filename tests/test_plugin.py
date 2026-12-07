@@ -13,7 +13,7 @@ from picard.file import File
 from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
 from PyQt6 import QtNetwork
-from support import load_fixture, load_work, start_album_load
+from support import load_fixture, load_work, start_album_load, without_credits
 from support import recording as fixture_recording
 
 BWV_831 = "13c7fae5-83ee-4a34-be2f-efbf7a0e6639"
@@ -57,11 +57,17 @@ def zauberfloete_recording():
     return fixture_recording("zauberfloete", 1, 2)
 
 
-def load_standalone(picard_env, recording):
-    """A standalone recording with one file, loaded the way Picard does."""
+def standalone_track(picard_env, recording):
+    """A standalone recording's track in Picard's "Standalone recordings", not loaded yet."""
     picard_env.tagger.nats = NatAlbum()
     t = NonAlbumTrack(recording["id"])
     picard_env.tagger.nats.tracks.append(t)
+    return t
+
+
+def load_standalone(picard_env, recording):
+    """A standalone recording with one file, loaded the way Picard does."""
+    t = standalone_track(picard_env, recording)
     file = MagicMock()
     file.metadata = Metadata()
     t.files.append(file)
@@ -77,9 +83,7 @@ def load_standalone_with_file(picard_env, recording, path, tags=None):
     keeps the tags deleted the first time deleted (see
     _update_standalone_track). The file needn't exist.
     """
-    picard_env.tagger.nats = NatAlbum()
-    t = NonAlbumTrack(recording["id"])
-    picard_env.tagger.nats.tracks.append(t)
+    t = standalone_track(picard_env, recording)
     file = File(str(path))
     for name, value in (tags or {}).items():
         file.orig_metadata[name] = value
@@ -253,11 +257,7 @@ MOZART_ID = "b972f589-fb0e-474e-b64a-803b0364fa75"
 def zauberfloete_with_unlinked_composer(credits=("composer",)):
     """The release, with the composer, or other ``credits``, of track 1/2's number removed."""
     release = load_fixture("zauberfloete")
-    recording = release["media"][0]["tracks"][1]["recording"]
-    for rel in recording["relations"]:
-        if rel.get("type") == "performance":
-            work = rel["work"]
-            work["relations"] = [r for r in work["relations"] if r.get("type") not in credits]
+    without_credits(release["media"][0]["tracks"][1]["recording"], credits)
     return release
 
 
@@ -367,7 +367,6 @@ def test_artists_get_their_main_names_if_picard_cannot_name_them(
     picard_env, monkeypatch, caplog, translate
 ):
     monkeypatch.setattr(picard_env.module, "_translate_artist_node", translate)
-    monkeypatch.setattr(picard_env.module, "_translation_failure_logged", False)
     album = start_album_load(zauberfloete_with_unlinked_composer())
     picard_env.web.serve(edit=cyrillic_mozart)
 

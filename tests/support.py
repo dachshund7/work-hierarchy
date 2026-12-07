@@ -12,10 +12,13 @@ from picard.plugin3.manager.install import get_plugin_directory_name
 from picard.plugin3.manifest import PluginManifest
 from picard.plugin3.plugin import Plugin
 
+from hierarchy import WorkInfo, apply_tags, resolve
+
 #: The repository, which is the plugin.
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
 WORKS = FIXTURES / "works"
+TITLES = FIXTURES / "titles"
 
 
 def load_fixture(name: str) -> dict:
@@ -30,6 +33,26 @@ def recording(release: str, disc: int, number: int) -> dict:
 
 def load_work(work_id: str) -> dict:
     return json.loads((WORKS / f"{work_id}.json").read_text(encoding="utf-8"))
+
+
+#: Every fixture work, as its lookup gives it.
+ALL_WORKS = {path.stem: WorkInfo.from_json(load_work(path.stem)) for path in WORKS.glob("*.json")}
+
+
+def tag(metadata, in_track, works, title=None):
+    """Tag a track of the given performances as the plugin does, returning its segments."""
+    segments = resolve(in_track, works).segments
+    apply_tags(metadata, segments, title, performed=in_track)
+    return segments
+
+
+def without_credits(recording: dict, credits=("composer",)) -> dict:
+    """A recording with the given credits removed from the works it performs."""
+    for rel in recording["relations"]:
+        if rel.get("type") == "performance":
+            work = rel["work"]
+            work["relations"] = [r for r in work["relations"] if r.get("type") not in credits]
+    return recording
 
 
 class FakeMetadata(dict):

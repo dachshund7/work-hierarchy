@@ -4,7 +4,14 @@ import dataclasses
 import json
 
 import pytest
-from support import WORKS, FakeMetadata, load_fixture, load_work, recording
+from support import (
+    ALL_WORKS,
+    FakeMetadata,
+    load_fixture,
+    recording,
+    tag,
+    without_credits,
+)
 
 from hierarchy import (
     JSON_TAG,
@@ -37,8 +44,6 @@ from hierarchy import (
     to_json,
 )
 
-ALL_WORKS = {path.stem: WorkInfo.from_json(load_work(path.stem)) for path in WORKS.glob("*.json")}
-
 
 def work(
     work_id,
@@ -70,13 +75,6 @@ def link(work_id, title, position=None, attributes=()):
 
 def performed(*works, attributes=()):
     return [Performance(w, tuple(attributes)) for w in works]
-
-
-def tag(metadata, in_track, works, title=None):
-    """Tag a track of the given performances as the plugin does, returning its segments."""
-    segments = resolve(in_track, works).segments
-    apply_tags(metadata, segments, title, performed=in_track)
-    return segments
 
 
 # Titles
@@ -2137,17 +2135,9 @@ SCHIKANEDER = Artist("s", "Emanuel Schikaneder", "Schikaneder, Emanuel")
 SONGWRITER = Artist("w", "Songwriter", "Songwriter, The")
 
 
-def without_composers(node: dict) -> dict:
-    for rel in node["relations"]:
-        if rel.get("type") == "performance":
-            work = rel["work"]
-            work["relations"] = [r for r in work["relations"] if r.get("type") != "composer"]
-    return node
-
-
 def test_work_without_composers_inherits_its_parents():
     number = recording("zauberfloete", 1, 2)
-    segments = resolve(performances(without_composers(number)), ALL_WORKS).segments
+    segments = resolve(performances(without_credits(number)), ALL_WORKS).segments
 
     [mozart] = inherited_composers(segments)
     assert mozart == MOZART
@@ -2180,7 +2170,7 @@ def test_works_credited_to_writers_inherit_no_composers():
 
 
 def test_no_composers_are_inherited_from_works_not_looked_up():
-    number = without_composers(recording("zauberfloete", 1, 2))
+    number = without_credits(recording("zauberfloete", 1, 2))
     segments = resolve(performances(number), {}).segments
     assert inherited_composers(segments) == ()
 
@@ -2238,7 +2228,7 @@ def test_inherited_composers_are_unique_by_id():
 
 
 def test_apply_tags_adds_inherited_composers():
-    number = without_composers(recording("zauberfloete", 1, 2))
+    number = without_credits(recording("zauberfloete", 1, 2))
     metadata = FakeMetadata()
     tag(metadata, performances(number), ALL_WORKS)
     assert metadata["composer"] == [MOZART.name]

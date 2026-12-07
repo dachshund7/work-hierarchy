@@ -22,17 +22,14 @@ from collections import Counter, defaultdict
 
 import pytest
 from real_titles import NOW, SECTIONS
-from support import FIXTURES, WORKS, FakeMetadata, load_work
+from support import ALL_WORKS, TITLES, FakeMetadata, load_fixture, tag
 
-from hierarchy import JSON_TAG, WorkInfo, apply_tags, performances, resolve
-
-TITLES = FIXTURES / "titles"
-ALL_WORKS = {path.stem: WorkInfo.from_json(load_work(path.stem)) for path in WORKS.glob("*.json")}
+from hierarchy import JSON_TAG, performances
 
 
 def fetched_recordings(work_id):
     """The work's partial recordings, by title."""
-    recordings = json.loads((TITLES / f"{work_id}.json").read_text(encoding="utf-8"))
+    recordings = load_fixture(f"titles/{work_id}")
     by_title = defaultdict(list)
     for recording in recordings:
         by_title[recording["title"]].append(recording)
@@ -49,10 +46,8 @@ def section_of(recording):
     Its `movement` tag can be another work's part, as "Les Noces: Part 1,
     Scene 1…" is of "Ansermet and Stravinsky", but no section is read.
     """
-    performed = performances(recording)
-    segments = resolve(performed, ALL_WORKS).segments
     metadata = FakeMetadata()
-    apply_tags(metadata, segments, recording["title"], performed=performed)
+    segments = tag(metadata, performances(recording), ALL_WORKS, recording["title"])
     if len(segments) != 1:
         tagged = json.loads(metadata[JSON_TAG])["segments"]
         assert all(segment["excerpt"] is None for segment in tagged), recording["title"]

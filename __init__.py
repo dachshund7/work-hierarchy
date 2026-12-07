@@ -31,10 +31,6 @@ except ImportError:
 #: corrections made on MusicBrainz show up when an album is refreshed.
 CACHE_SECONDS = 10 * 60
 
-#: Whether picard_names has logged that Picard's function failed: once is
-#: enough, as it then fails for every artist.
-_translation_failure_logged = False
-
 
 def picard_names(artist):
     """An artist's name and sort name as Picard tags the artists of works it finds itself.
@@ -45,25 +41,15 @@ def picard_names(artist):
     and never in work lookups, so a composer with a name in another script
     is often only translated from its sort name ("Tchaikovsky, Pyotr
     Ilyich"). Picard's function is internal, so a later Picard could lose
-    or change it. Either way the main names are used, which is logged the
-    first time: had a lost function quietly given them, every name would be
-    untranslated with nothing in the log to say why.
+    or change it. Either way naming fails, and WorkStore.name_artist logs
+    that once and uses the main names: had a lost function quietly given
+    them, every name would be untranslated with nothing in the log to say
+    why.
     """
-    global _translation_failure_logged
-    try:
-        if _translate_artist_node is None:
-            raise ImportError("This Picard has no picard.mbjson._translate_artist_node")
-        alias = _translate_artist_node(artist)
-        return alias.name, alias.sort_name
-    except Exception:
-        api = _store._api
-        if not _translation_failure_logged and api is not None:
-            _translation_failure_logged = True
-            api.logger.warning(
-                "Could not name artists as Picard does, so their main names are used: %s",
-                traceback.format_exc(),
-            )
-        return main_names(artist)
+    if _translate_artist_node is None:
+        raise ImportError("This Picard has no picard.mbjson._translate_artist_node")
+    alias = _translate_artist_node(artist)
+    return alias.name, alias.sort_name
 
 
 class WorkStore:
@@ -82,6 +68,28 @@ class WorkStore:
         self._works = {}  # work ID -> (time fetched, response)
         self._pending = {}  # work ID -> callbacks waiting for it
         self._api = None
+        # Whether name_artist has logged a failure: once is enough, as it
+        # then fails for every artist
+        self._naming_failure_logged = False
+
+    def name_artist(self, artist):
+        """An artist's names as the store's namer gives them, or its main names if it fails.
+
+        The failure is logged the first time, as the namer, picard_names,
+        relies on Picard's internals, and every name would then be
+        untranslated.
+        """
+        try:
+            return self._name_artist(artist)
+        except Exception:
+            api = self._api
+            if not self._naming_failure_logged and api is not None:
+                self._naming_failure_logged = True
+                api.logger.warning(
+                    "Could not name artists as Picard does, so their main names are used: %s",
+                    traceback.format_exc(),
+                )
+            return main_names(artist)
 
     def works(self, work_ids):
         """The cached works among some IDs, as a mapping from ID to WorkInfo.
@@ -100,7 +108,7 @@ class WorkStore:
         for work_id in expired:
             del self._works[work_id]
         return {
-            work_id: WorkInfo.from_json(self._works[work_id][1], self._name_artist)
+            work_id: WorkInfo.from_json(self._works[work_id][1], self.name_artist)
             for work_id in work_ids
             if work_id in self._works
         }
@@ -169,7 +177,7 @@ class WorkStore:
             api.logger.warning("Could not load work %s: %s", work_id, error)
         else:
             try:
-                work = WorkInfo.from_json(response, self._name_artist)
+                work = WorkInfo.from_json(response, self.name_artist)
                 self._works[work_id] = (self._clock(), response)
             except Exception:
                 api.logger.error("Could not read work %s: %s", work_id, traceback.format_exc())
@@ -307,7 +315,9 @@ def process_album(api, album, metadata, release_node):
     the album has no critical tasks left, so each track is tagged once, with
     every level known, before later processors and the tagger scripts run.
     """
-    recordings = [performances(recording, picard_names) for recording in _recordings(release_node)]
+    recordings = [
+        performances(recording, _store.name_artist) for recording in _recordings(release_node)
+    ]
     task_id = f"{api.plugin_id}_works_{uuid.uuid4().hex}"
     album_ref = weakref.ref(album)
 
@@ -362,7 +372,7 @@ def process_track(api, track, metadata, track_node, release_node=None):
     metadata["~recording_workid"] = metadata.getall("musicbrainz_workid")
     # It needs no lookups
     apply_recording_date(metadata, recording)
-    performed = performances(recording, picard_names)
+    performed = performances(recording, _store.name_artist)
     write_tags = partial(apply_tags, recording_title=recording.get("title"), performed=performed)
     if isinstance(track, NonAlbumTrack):
         _tag_standalone(api, track, metadata, performed, write_tags)
