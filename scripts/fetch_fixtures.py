@@ -220,6 +220,12 @@ def save(path: Path, document: dict) -> None:
     )
 
 
+def save_lines(path: Path, items: Iterable[dict]) -> None:
+    """Save a list one item a line, so that a fetch's diff shows each item that changed."""
+    lines = ",\n".join(json.dumps(item, ensure_ascii=False) for item in items)
+    path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+
+
 def file_name(work_id: str) -> str:
     """The name of a work's fixture, once its ID is known to be one.
 
@@ -351,8 +357,7 @@ def save_titles(path: Path, work_id: str, recordings: list[dict]) -> list[dict]:
         ):
             saved.append({"id": recording["id"], "title": recording["title"], "relations": links})
     saved.sort(key=lambda recording: (recording["title"], recording["id"]))
-    lines = ",\n".join(json.dumps(recording, ensure_ascii=False) for recording in saved)
-    path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    save_lines(path, saved)
     return saved
 
 
@@ -379,7 +384,7 @@ def save_parts(path: Path, work_id: str) -> None:
     """
     lookups: dict[str, WorkInfo] = {}
 
-    def look_up(level_id: str) -> WorkInfo:
+    def fetch_level(level_id: str) -> WorkInfo:
         if level_id not in lookups:
             lookups[level_id] = WorkInfo.from_json(get(f"work/{level_id}", ["work-rels"]))
         return lookups[level_id]
@@ -398,24 +403,24 @@ def save_parts(path: Path, work_id: str) -> None:
             ),
         }
 
-    top = look_up(work_id)
+    top = fetch_level(work_id)
     levels = []
     seen = {work_id}
     below = top
     while (link := below.parent()) is not None and link.id not in seen:
         seen.add(link.id)
-        above = look_up(link.id)
+        above = fetch_level(link.id)
         levels.append(level(above, [(below, link)]))
         below = above
     pending = [work_id]
     count = 0
     while pending:
-        work = look_up(pending.pop())
+        work = fetch_level(pending.pop())
         parts = []
         for link in work.parts:
             if link.is_collection or link.id in seen:
                 continue
-            part = look_up(link.id)
+            part = fetch_level(link.id)
             climbs_to = part.parent()
             if climbs_to is not None and climbs_to.id == work.id:
                 seen.add(part.id)
@@ -425,8 +430,7 @@ def save_parts(path: Path, work_id: str) -> None:
             pending += [part.id for part, _ in parts]
             count += len(parts)
     levels.sort(key=lambda level: (level["title"], level["id"]))
-    lines = ",\n".join(json.dumps(level, ensure_ascii=False) for level in levels)
-    path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    save_lines(path, levels)
     print(f"parts of {top.title}: {count}")
 
 
@@ -475,7 +479,7 @@ def main() -> None:
 
     print("works")
     for work_id in WORKS:
-        works[work_id] = fetch_work(work_id)
+        fetch_work(work_id)
 
     PARTS_DIR.mkdir(exist_ok=True)
     for work_id in PART_WORKS:

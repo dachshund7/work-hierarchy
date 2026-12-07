@@ -1819,16 +1819,14 @@ def test_apply_tags_converts_the_text_it_writes():
     metadata = FakeMetadata()
     node = recording("liszt_recital", 1, 2)
     in_track = performances(node)
-    segments = resolve(in_track, ALL_WORKS).segments
-    apply_tags(metadata, segments, node["title"], performed=in_track, convert=ascii_punctuation)
+    tag(metadata, in_track, ALL_WORKS, node["title"], convert=ascii_punctuation)
     assert metadata["movement"] == "II. Grandioso - Recitativo"
     # The work_hierarchy tag's too, so they still match
     assert first_excerpt(metadata) == metadata["movement"]
 
     # Quotes, which the JSON then escapes
     in_track = performances(recording("zauberfloete", 1, 2))
-    segments = resolve(in_track, ALL_WORKS).segments
-    apply_tags(metadata, segments, performed=in_track, convert=ascii_punctuation)
+    tag(metadata, in_track, ALL_WORKS, convert=ascii_punctuation)
     movement = 'Akt I: No. 1 Introduktion "Zu Hilfe! Zu Hilfe!" (Tamino, Damen)'
     assert metadata["movement"] == movement
     number = json.loads(metadata[JSON_TAG])["segments"][0]["path"][-1]

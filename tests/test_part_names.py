@@ -33,7 +33,7 @@ from dataclasses import replace
 
 import pytest
 from real_part_names import NAMES, NOW, READ_AS_EXCERPT
-from support import PARTS, load_fixture
+from support import PARTS, change_from_now, load_fixture
 
 from hierarchy import Performance, WorkInfo, WorkLink, _climb, resolve, with_excerpts
 
@@ -151,13 +151,8 @@ def test_real_parts_are_named_as_recorded(work_id):
         name = parts[title]
         result = outcome(name, title, expected)
         score[result] += 1
-        if title not in wrong_now:
-            if result != "right":
-                changes.append(f"Broken, {result}: {title!r} gives {name!r}")
-        elif result == "right":
-            changes.append(f"Fixed, remove from NOW: {title!r} gives {name!r}")
-        elif name != wrong_now[title]:
-            changes.append(f"Still {result}, update NOW: {title!r} gives {name!r}")
+        if change := change_from_now(title, name, result, wrong_now):
+            changes.append(change)
     [top] = [level["title"] for level in saved_levels(work_id) if level["id"] == work_id]
     print(
         f"\n{top}: {score['right']} right, {score['kept']} kept whole,"

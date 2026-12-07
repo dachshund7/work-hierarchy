@@ -573,15 +573,6 @@ def test_removed_album_is_not_finished(picard_env, caplog):
     assert plugin_errors(caplog) == []
 
 
-def answer(web, work_id):
-    """Answer one queued lookup, leaving the others queued."""
-    [(index, handler)] = [
-        (index, handler) for index, (queued, handler) in enumerate(web.queue) if queued == work_id
-    ]
-    del web.queue[index]
-    handler(load_work(work_id), MagicMock(), None)
-
-
 def test_lookups_are_requested_a_few_at_a_time(picard_env, monkeypatch):
     web = picard_env.web
     monkeypatch.setattr(picard_env.module, "WINDOW", 1)
@@ -591,7 +582,7 @@ def test_lookups_are_requested_a_few_at_a_time(picard_env, monkeypatch):
     # next
     for work_id in (AKT_I, AKT_II, ZAUBERFLOETE):
         assert [queued for queued, _ in web.queue] == [work_id]
-        answer(web, work_id)
+        web.answer(work_id)
 
     assert album.loaded
     assert track(album, 1, 2).metadata["movementtotal"] == "31"
@@ -603,7 +594,7 @@ def test_each_answer_brings_the_next_lookup(picard_env, monkeypatch):
     start_album_load(load_fixture("zauberfloete"))
     assert [queued for queued, _ in web.queue] == [AKT_I, AKT_II]
 
-    answer(web, AKT_I)
+    web.answer(AKT_I)
 
     # The opera is requested without waiting for Act II.
     assert [queued for queued, _ in web.queue] == [AKT_II, ZAUBERFLOETE]
@@ -672,11 +663,11 @@ def test_works_looked_up_meanwhile_are_taken_from_the_cache(picard_env, monkeypa
     web, module = picard_env.web, picard_env.module
     monkeypatch.setattr(module, "WINDOW", 1)
     album = start_album_load(load_fixture("zauberfloete"))
-    answer(web, AKT_I)
+    web.answer(AKT_I)
     # Another album looks up the opera while Act II's lookup is waiting.
     module._store.request(ZAUBERFLOETE, lambda *args: None)
-    answer(web, ZAUBERFLOETE)
-    answer(web, AKT_II)
+    web.answer(ZAUBERFLOETE)
+    web.answer(AKT_II)
 
     # The opera, last of the album's works, isn't requested again, and
     # nothing is left to wait for.
@@ -1575,8 +1566,8 @@ def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
     recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
     # The act arrives, so the opera is looked up next.
-    [(act, handler)], web.queue = web.queue, []
-    handler(load_work(act), MagicMock(), None)
+    [(act, _)] = web.queue
+    web.answer(act)
     assert [work_id for work_id, _ in web.queue] == [ZAUBERFLOETE]
     t.metadata["comment"] = "Edited in Picard"
 
@@ -1593,7 +1584,7 @@ def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
 def test_stopped_standalone_recording_keeps_the_levels_found_while_in_progress(picard_env):
     web = picard_env.web
     t, _ = load_standalone(picard_env, zauberfloete_recording())
-    answer(web, AKT_I)
+    web.answer(AKT_I)
     assert t.metadata["movementtotal"] == ""
 
     # Stopped while the opera's lookup is in progress
@@ -1634,7 +1625,7 @@ def test_standalone_recording_refreshed_when_stopped_is_left_to_its_refresh(pica
     web = picard_env.web
     recording = zauberfloete_recording()
     t, _ = load_standalone(picard_env, recording)
-    answer(web, AKT_I)
+    web.answer(AKT_I)
 
     loaded = dict(t.orig_metadata.rawitems())
 
@@ -1655,7 +1646,7 @@ def test_stop_ends_an_album_and_a_standalone_recording_waiting_for_the_same_work
     t, _ = load_standalone(picard_env, zauberfloete_recording())
     # The act arrives for both, and the recording now waits for the opera
     # too.
-    answer(web, AKT_I)
+    web.answer(AKT_I)
     assert web.requested == [AKT_I, AKT_II, ZAUBERFLOETE]
 
     web.stop(albums=[album], in_progress=len(web.queue))

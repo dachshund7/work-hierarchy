@@ -164,8 +164,8 @@ the order in which `MainWindow.stop_network_requests` stops, and that
   and running inside Picard 3's real album and track loading. Only the
   application object and the web service are faked. Lookups queue on
   `FakeWebService` until a test calls `picard_env.web.serve()` (optionally
-  with `fail=`), which answers them from `tests/fixtures/works/<id>.json`.
-  `web.stop()` does what Picard's Stop does, in its order, and
+  with `fail=`), which answers them from `tests/fixtures/works/<id>.json`,
+  or `web.answer(work_id)`, which answers one. `web.stop()` does what Picard's Stop does, in its order, and
   `web.time_out(work_id)` times a lookup out as Qt 6.9 and earlier do.
   Load an album with `start_album_load(load_fixture("zauberfloete"))`.
 - `tests/test_install.py`: commits the working tree (tracked, plus untracked

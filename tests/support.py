@@ -63,11 +63,26 @@ def finished_reply(url: QtCore.QUrl | str, error=CANCELLED) -> MagicMock:
 ALL_WORKS = {path.stem: WorkInfo.from_json(load_work(path.stem)) for path in WORKS.glob("*.json")}
 
 
-def tag(metadata, in_track, works, title=None):
+def tag(metadata, in_track, works, title=None, convert=None):
     """Tag a track of the given performances as the plugin does, returning its segments."""
     segments = resolve(in_track, works).segments
-    apply_tags(metadata, segments, title, performed=in_track)
+    apply_tags(metadata, segments, title, performed=in_track, convert=convert)
     return segments
+
+
+def change_from_now(title: str, got, result: str, now: dict) -> str | None:
+    """How a real title's result has changed from what ``now`` records, if it has.
+
+    ``now`` has the titles read wrongly today, with what they give, and
+    ``result`` is "right" or how the title is read wrongly.
+    """
+    if title not in now:
+        return None if result == "right" else f"Broken, {result}: {title!r} gives {got!r}"
+    if result == "right":
+        return f"Fixed, remove from NOW: {title!r} gives {got!r}"
+    if got != now[title]:
+        return f"Still {result}, update NOW: {title!r} gives {got!r}"
+    return None
 
 
 def without_credits(recording: dict, credits=("composer",)) -> dict:

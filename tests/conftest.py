@@ -74,15 +74,23 @@ class FakeWebService(QtCore.QObject):
                 edit(work)
             handler(work, MagicMock(), None)
 
+    def answer(self, work_id: str) -> None:
+        """Answer one queued lookup, leaving the others queued."""
+        self._take(work_id)(load_work(work_id), MagicMock(), None)
+
     def time_out(self, work_id: str) -> None:
         """Time out a queued lookup as Qt 6.9 and earlier do.
 
         They cancel the reply, and Picard drops it without calling its
         handler, so only the network manager says it finished.
         """
-        [index] = [index for index, (queued, _) in enumerate(self.queue) if queued == work_id]
-        del self.queue[index]
+        self._take(work_id)
         self.manager.finished.emit(finished_reply(self.urls[work_id]))
+
+    def _take(self, work_id: str) -> Callable:
+        """Take a queued lookup off the queue, returning its handler."""
+        [index] = [index for index, (queued, _) in enumerate(self.queue) if queued == work_id]
+        return self.queue.pop(index)[1]
 
     def stop(self, albums=(), in_progress: int = 0) -> None:
         """Do what Picard's Stop does, in its order.

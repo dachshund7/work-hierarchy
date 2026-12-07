@@ -635,25 +635,8 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
     are no longer deleted from the files. One of them deleted from a file
     in Picard meanwhile can't be told from the others, and comes back.
 
-    The credits inherited when the track loaded, the ``credits`` tags
-    before and after it was tagged, are taken back first, as the tags only
-    ever have credits added. One inherited from a work known then may not
-    be now: a recording of a song and of a verse two levels below it has
-    a segment for the song, which inherits its show's writer, until the
-    lookups find the level between them, and then one for the verse alone,
-    which credits its own writer. Credits another plugin has changed since
-    are left as they are, each group of CREDIT_TAGS together: had its
-    track processor renamed the composers, the IDs and sort names taken
-    back alone would leave the inherited composer's name with no ID, and
-    it would be added again. A tag the track didn't have is removed, not
-    deleted, so its files keep their own, as they would on an album, where
-    credits are never deleted: with "Clear existing tags" off, a file of
-    that recording with a writer would otherwise lose it when saved, and
-    so would any file added to the track later. A credit deleted from one
-    of the files in Picard meanwhile stays deleted from it, as Picard keeps
-    a file's deleted tags when it updates the file. The plugin never deletes
-    credits, so the deletion was made in Picard: undone, a file of that
-    recording with a writer would be saved with it after all.
+    The credits inherited when the track loaded are taken back first (see
+    _take_back_credits).
 
     The track keeps its cover art, which the original metadata doesn't
     have: Picard gathers there the covers of all the track's files. Copied
@@ -665,6 +648,49 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
         scripted = Metadata(track.orig_metadata)
         _run_scripts(track, scripted)
     changes = track.metadata.diff(scripted)
+    _take_back_credits(track, credits)
+    write_tags(track.orig_metadata, segments)
+    images = track.metadata.images
+    track.metadata.copy(track.orig_metadata, copy_images=False)
+    track.metadata.images = images
+    _run_scripts(track, track.metadata)
+    track.metadata.update(changes)
+    found = {name for name in scripted.deleted_tags if name in track.metadata}
+    if track.files:
+        for file in track.files:
+            file.metadata.deleted_tags.difference_update(found)
+            # This updates the track's row too.
+            track.update_file_metadata(file)
+    else:
+        track.update()
+    album = track.album
+    if album is not None:
+        album.update(update_tracks=False)
+
+
+def _take_back_credits(track, credits):
+    """Take back from a standalone recording the credits it inherited when it loaded.
+
+    ``credits`` are its credit tags before and after it was tagged then.
+    They're taken back as the tags only ever have credits added. One
+    inherited from a work known then may not be now: a recording of a song
+    and of a verse two levels below it has a segment for the song, which
+    inherits its show's writer, until the lookups find the level between
+    them, and then one for the verse alone, which credits its own writer.
+    Credits another plugin has changed since are left as they are, each
+    group of CREDIT_TAGS together: had its track processor renamed the
+    composers, the IDs and sort names taken back alone would leave the
+    inherited composer's name with no ID, and it would be added again. A
+    tag the track didn't have is removed, not deleted, so its files keep
+    their own, as they would on an album, where credits are never deleted:
+    with "Clear existing tags" off, a file of that recording with a writer
+    would otherwise lose it when saved, and so would any file added to the
+    track later. A credit deleted from one of the files in Picard meanwhile
+    stays deleted from it, as Picard keeps a file's deleted tags when it
+    updates the file. The plugin never deletes credits, so the deletion was
+    made in Picard: undone, a file of that recording with a writer would be
+    saved with it after all.
+    """
     now = _credits(track.orig_metadata)
     for group, old, new, current in zip(CREDIT_TAGS, *credits, now, strict=True):
         if old == new or current != new:
@@ -683,23 +709,6 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
                         file.metadata[name] = file.orig_metadata.getall(name)
                     else:
                         _remove(file.metadata, name)
-    write_tags(track.orig_metadata, segments)
-    images = track.metadata.images
-    track.metadata.copy(track.orig_metadata, copy_images=False)
-    track.metadata.images = images
-    _run_scripts(track, track.metadata)
-    track.metadata.update(changes)
-    found = {name for name in scripted.deleted_tags if name in track.metadata}
-    if track.files:
-        for file in track.files:
-            file.metadata.deleted_tags.difference_update(found)
-            # This updates the track's row too.
-            track.update_file_metadata(file)
-    else:
-        track.update()
-    album = track.album
-    if album is not None:
-        album.update(update_tracks=False)
 
 
 def _remove(metadata, name):

@@ -898,11 +898,11 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
         read = _title_movement(title)
         if read is None:
             return None
-        works.add(read[0])
+        works.add(read.work)
         if number is None:
-            number = read[1]
-        if read[2] not in movements:
-            movements.append(read[2])
+            number = read.number
+        if read.movement not in movements:
+            movements.append(read.movement)
     if len(works) != 1:
         return None
     work = works.pop()
@@ -930,13 +930,19 @@ def _collections(node: Node) -> tuple[WorkLink, ...]:
     return node.info.collections if node.info else ()
 
 
-def _title_movement(title: str) -> tuple[str, int, str] | None:
+class _TitleMovement(NamedTuple):
+    work: str
+    number: int
+    movement: str
+
+
+def _title_movement(title: str) -> _TitleMovement | None:
     """A title read as "<Work>: <Roman numeral>. <Movement>": the work, number and movement."""
     match = _TITLE_MOVEMENT_RE.match(_without_continuation(title.strip()))
     value = _numeral_value(match.group("num")) if match else None
     if match is None or value is None:
         return None
-    return match.group("work"), value, match.group("movement")
+    return _TitleMovement(match.group("work"), value, match.group("movement"))
 
 
 def _in_title_order(segments: Sequence[Segment]) -> list[Segment]:
@@ -958,9 +964,9 @@ def _in_title_order(segments: Sequence[Segment]) -> list[Segment]:
         if read is None:
             return list(segments)
         numbered.append((read, segment))
-    if len({read[0] for read, _ in numbered}) != 1:
+    if len({read.work for read, _ in numbered}) != 1:
         return list(segments)
-    return [segment for _, segment in sorted(numbered, key=lambda item: item[0][1])]
+    return [segment for _, segment in sorted(numbered, key=lambda item: item[0].number)]
 
 
 def to_json(segments: Sequence[Segment], convert: Callable[[str], str] | None = None) -> str:
@@ -1322,9 +1328,22 @@ def display_name(
     """
     if parent_title is None:
         return title, None, None
-    levels = (*above, parent_title)
-    name, number, numeral = _without_numeral(title[_own_start(title, levels, keys) :], position)
-    return _without_levels(name, levels) or title, number, numeral
+    _, name, number, numeral = _own_name(title, (*above, parent_title), keys, position)
+    return name or title, number, numeral
+
+
+def _own_name(
+    title: str, above: Sequence[str], keys: Sequence[str], position: int | None
+) -> tuple[int, str, int | None, str | None]:
+    """Where a part's own name starts in its title, the name, and the number taken from it.
+
+    ``above`` and ``keys`` are as for _own_start. The name can be empty, as
+    for a title that is only its parent's; display_name then keeps the
+    whole title, and _is_own_title finds it isn't the part's own.
+    """
+    start = _own_start(title, above, keys)
+    name, number, numeral = _without_numeral(title[start:], position)
+    return start, _without_levels(name, above), number, numeral
 
 
 def _without_levels(name: str, above: Sequence[str]) -> str:
@@ -1391,7 +1410,7 @@ def _own_start(title: str, above: Sequence[str], keys: Sequence[str] = ()) -> in
         return grandparent_end
     parent = above[-1]
     parents_own = parent[_own_start(parent, above[:-1]) :]
-    if _first_word(title[grandparent_end:]) != _first_word(parents_own):
+    if _folded_words(title[grandparent_end:])[:1] != _folded_words(parents_own)[:1]:
         return grandparent_end
     return end
 
@@ -1419,12 +1438,6 @@ def _parent_end(title: str, parent: str, keys: Sequence[str]) -> int:
         if end > match.start():
             return end + match.end() - match.start()
     return 0
-
-
-def _first_word(text: str) -> str | None:
-    """A text's first word as titles are compared (see _fold), or None if it has none."""
-    match = _WORD_RE.search(text)
-    return _fold(match.group()) if match else None
 
 
 def _without_numeral(name: str, position: int | None) -> tuple[str, int | None, str | None]:
@@ -1618,9 +1631,8 @@ def _is_own_title(title: str, segment: Segment) -> bool:
     title = _without_continuation(title.strip())
     above = segment.path[:-1]
     titles = [node.title for node in above]
-    start = _own_start(title, titles, _keys(above[-1]))
-    own, _, _ = _without_numeral(title[start:], segment.performed.position)
-    return bool(start) and _without_levels(own, titles) == segment.performed.name
+    start, own, _, _ = _own_name(title, titles, _keys(above[-1]), segment.performed.position)
+    return bool(start) and own == segment.performed.name
 
 
 def _excerpt(
@@ -2319,6 +2331,7 @@ def _parent_prefix_end(child: str, parent: str) -> int:
     return _parent_prefix(child, parent)[0]
 
 
+@lru_cache(maxsize=4096)
 def _parent_prefix(child: str, parent: str) -> tuple[int, bool]:
     """Where the child's own title starts after a prefix taken from the parent's.
 
@@ -2352,6 +2365,9 @@ def _parent_prefix(child: str, parent: str) -> tuple[int, bool]:
     word by skipping some doesn't: "Symphony No. 7, Op. 105 - C major"
     leaves out the "in C major" of "Symphony no. 7 in C major, op. 105", so
     its "C major" is still the work's.
+
+    Cached, as each part's name is read against every level above it, for
+    each of its siblings and again in each round of lookups.
     """
     parent_words = _folded_words(parent)
     if not parent_words:

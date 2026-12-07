@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 
 import pytest
 from real_titles import NOW, SECTIONS
-from support import ALL_WORKS, TITLES, FakeMetadata, load_fixture, tag
+from support import ALL_WORKS, TITLES, FakeMetadata, change_from_now, load_fixture, tag
 
 from hierarchy import JSON_TAG, performances
 
@@ -119,13 +119,8 @@ def test_real_titles_are_read_as_recorded(work_id):
         section = read(recordings[title])
         result = outcome(section, expected)
         score[result] += 1
-        if title not in wrong_now:
-            if result != "right":
-                changes.append(f"Broken, {result}: {title!r} gives {section!r}")
-        elif result == "right":
-            changes.append(f"Fixed, remove from NOW: {title!r} gives {section!r}")
-        elif section != wrong_now[title]:
-            changes.append(f"Still {result}, update NOW: {title!r} gives {section!r}")
+        if change := change_from_now(title, section, result, wrong_now):
+            changes.append(change)
     print(
         f"\n{work_title(work_id)}: {score['right']} right, {score['missed']} missed,"
         f" {score['wrong']} wrong, of {len(SECTIONS[work_id])} titles"
