@@ -1067,6 +1067,31 @@ def test_titles_naming_no_part_of_the_movement(title):
     assert fireworks_movement(title) == ("Ouverture", None)
 
 
+@pytest.mark.parametrize(
+    ("parent_title", "title", "position"),
+    [
+        (
+            "Années de pèlerinage : Deuxième année : Venezia e Napoli, supplément, S. 162",
+            "Venezia e Napoli, S. 162: no. 1. Gondoliera",
+            1,
+        ),
+        (
+            'Die Walküre, WWV 86B: Akt III, Scene I "Hojotoho! Hojotoho!"',
+            "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt",
+            None,
+        ),
+    ],
+)
+def test_a_recording_titled_as_its_part_names_no_part_of_it(parent_title, title, position):
+    # Though the part's title doesn't start with its parent's, and would be
+    # read as "<Work>: <Part>", as of a recording titled in another language
+    parent = work("p", parent_title)
+    part = work("m", title, parents=[link("p", parent_title, position)])
+    for recording_title in (title, f"{title} –"):
+        metadata = tagged(part, recording_title, {"p": parent})
+        assert first_excerpt(metadata) is None
+
+
 def test_part_of_a_movement_is_named_after_an_alias_of_its_work():
     # The work above the movement is looked up to find its own parent, so it
     # has its aliases: after one, a list is the tempos of the part, as after

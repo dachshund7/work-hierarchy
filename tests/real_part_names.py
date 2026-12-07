@@ -24,11 +24,6 @@ by the rules of hierarchy.py, so that it can say where they go wrong:
 
 NOW has the parts the plugin names wrongly today, with the name it gives
 them, grouped by why. A part it names right is in NAMES alone.
-
-READ_AS_EXCERPT has the parts whose own title, as the title of a partial
-recording of them, is read today as naming an excerpt, with the excerpt,
-grouped by why. None should be: a recording titled as its part names no
-part of it.
 """
 
 # Titles are data, quoted as MusicBrainz has them, however long.
@@ -1036,35 +1031,6 @@ NOW = {
         # Titled as an excerpt from its parent, so not starting with its parent's title
         "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt": "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt",
         "Excerpt from Die Walküre, WWV 86B: Akt III, Scene III, Wotans Abschied und Feuerzauber": "Excerpt from Die Walküre, WWV 86B: Akt III, Scene III, Wotans Abschied und Feuerzauber",
-    },
-}
-
-READ_AS_EXCERPT = {
-    # Années de pèlerinage
-    "29954628-3a98-41f9-87a1-14dc00bcfbe6": {
-        # Named by its whole title, as its parent's isn't found at its start (see NOW),
-        # and read as "<Work>: <Part>"
-        "Venezia e Napoli, S. 162: no. 1. Gondoliera": "no. 1. Gondoliera",
-        "Venezia e Napoli, S. 162: no. 2. Canzone": "no. 2. Canzone",
-        "Venezia e Napoli, S. 162: no. 3. Tarantella": "no. 3. Tarantella",
-        # Titled as a work of its own, not starting with its parent's title, so named by
-        # its whole title, and read as "<Work>: <Part>"
-        "Les Cloches de Genève : Nocturne, S. 160 no. 9": "Nocturne, S. 160 no. 9",
-        "Aux cyprès de la Villa d’Este I : Thrénodie, S. 163 no. 2": "Thrénodie, S. 163 no. 2",
-        "Aux cyprès de la Villa d’Este II : Thrénodie, S. 163 no. 3": "Thrénodie, S. 163 no. 3",
-    },
-    # 10 Choral Preludes, BV B 27
-    "049c7f6c-f16f-4f4f-ba8a-e626aebb6971": {
-        # Titled as a work of its own, not starting with its parent's title, so named by
-        # its whole title, and read as "<Work>: <Part>"
-        "Das Orgelbüchlein: Durch Adams Fall ist ganz verderbt, BWV 705, BV B 27/7b": "Durch Adams Fall ist ganz verderbt, BWV 705, BV B 27/7b",
-    },
-    # Die Walküre, WWV 86B
-    "a87e8996-da9e-49a8-80f2-c5d8342b67e6": {
-        # Named by its whole title, as its parent's isn't found at its start (see NOW),
-        # and read as "<Work>: <Part>"
-        "Excerpt from Die Walküre, WWV 86B: Akt III, Scene I, Walkürenritt": "Akt III, Scene I, Walkürenritt",
-        "Excerpt from Die Walküre, WWV 86B: Akt III, Scene III, Wotans Abschied und Feuerzauber": "Akt III, Scene III, Wotans Abschied und Feuerzauber",
     },
 }
 

@@ -187,9 +187,9 @@ The rules:
   Adagio"). Otherwise, as for a title in another language, it is read as
   "<Work>: <Part>" or "<Work> - <Part>": "Feuerwerksmusik: Ouvertüre (Teil 1)"
   names "Ouvertüre (Teil 1)". It names no part, and the track keeps the
-  movement's name, when the title is the movement's own, read as for its
-  name ("Matthäus-Passion, BWV 244: Teil II, LVIIIa. "Und da sie an die
-  Stätte kamen" (Evangelista)", for that part), when the title names only
+  movement's name, when the title is the movement's own ("Matthäus-Passion,
+  BWV 244: Teil II, LVIIIa. "Und da sie an die Stätte kamen"
+  (Evangelista)", for that part), when the title names only
   the work (a shortened form, or with a catalogue number MusicBrainz's
   title lacks), when another work follows it after a "/" or ";", when
   what follows the separator is the work's title, whatever it has in

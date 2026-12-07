@@ -155,11 +155,9 @@ the order in which `MainWindow.stop_network_requests` stops, and that
   the parts below them, whose titles then start their parent's.
   `tests/real_part_names.py` names each part as a reader would and lists in
   `NOW` the parts named wrongly today, as `real_titles.py` does for titles.
-  The test also reads each part's title as a partial recording's: titled
-  as its part, a recording names no excerpt, and `READ_AS_EXCERPT` records
-  the parts it does for today. `_parent_prefix` both finds the parent's
-  title in a part's and the work's in a track's, so a change to it must be
-  checked against both tests.
+  `_parent_prefix` both finds the parent's title in a part's and the
+  work's in a track's, so a change to it must be checked against both
+  tests.
 - `tests/test_plugin.py`: the plugin, loaded by Picard's own plugin classes
   and running inside Picard 3's real album and track loading. Only the
   application object and the web service are faked. Lookups queue on

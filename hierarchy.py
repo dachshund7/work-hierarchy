@@ -1328,22 +1328,9 @@ def display_name(
     """
     if parent_title is None:
         return title, None, None
-    _, name, number, numeral = _own_name(title, (*above, parent_title), keys, position)
-    return name or title, number, numeral
-
-
-def _own_name(
-    title: str, above: Sequence[str], keys: Sequence[str], position: int | None
-) -> tuple[int, str, int | None, str | None]:
-    """Where a part's own name starts in its title, the name, and the number taken from it.
-
-    ``above`` and ``keys`` are as for _own_start. The name can be empty, as
-    for a title that is only its parent's; display_name then keeps the
-    whole title, and _is_own_title finds it isn't the part's own.
-    """
-    start = _own_start(title, above, keys)
-    name, number, numeral = _without_numeral(title[start:], position)
-    return start, _without_levels(name, above), number, numeral
+    levels = (*above, parent_title)
+    name, number, numeral = _without_numeral(title[_own_start(title, levels, keys) :], position)
+    return _without_levels(name, levels) or title, number, numeral
 
 
 def _without_levels(name: str, above: Sequence[str]) -> str:
@@ -1587,11 +1574,14 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     K. 620: Akt II", names the part '"Du also bist mein Bräutigam?"' (see
     _without_level).
 
-    A title that is the part's own, read as the part's title is for its name
-    (see _own_start), names no excerpt: a recording of "Matthäus-Passion,
-    BWV 244: Teil II, LVIIIa. "Und da sie an die Stätte kamen"
-    (Evangelista)" titled as the part is the part, though its title read
-    against its parent's alone keeps "Teil II, ".
+    A title that is the part's own, perhaps with the dash of a part running
+    on into the next track, names no excerpt: a recording of
+    "Matthäus-Passion, BWV 244: Teil II, LVIIIa. "Und da sie an die Stätte
+    kamen" (Evangelista)" titled as the part is the part, though its title
+    read against its parent's alone keeps "Teil II, ". So is one of "Venezia
+    e Napoli, S. 162: no. 1. Gondoliera", whose title doesn't start with its
+    parent's, "Années de pèlerinage : Deuxième année : Venezia e Napoli,
+    supplément, S. 162", and would be read as "<Work>: <Part>".
 
     When the performed work is the work, the title is read against the
     work's own title instead (see _section): Liszt's "Sonata for Piano in B
@@ -1605,7 +1595,7 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
         return [segment]
     if segment.performed_is_work:
         excerpt = _section(recording_title, segment.performed)
-    elif _is_own_title(recording_title, segment):
+    elif _without_continuation(recording_title.strip()) == segment.performed.title:
         excerpt = None
     else:
         performed = segment.performed
@@ -1619,20 +1609,6 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
             parent.name if len(segment.path) > 2 else None,
         )
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
-
-
-def _is_own_title(title: str, segment: Segment) -> bool:
-    """Whether a recording's title is its performed part's own, read as the part's title is.
-
-    That is, its name after the titles of the levels above it (see
-    _own_start), when they're found at its start, without a number that's
-    its position, or a level above it named again (see _without_levels).
-    """
-    title = _without_continuation(title.strip())
-    above = segment.path[:-1]
-    titles = [node.title for node in above]
-    start, own, _, _ = _own_name(title, titles, _keys(above[-1]), segment.performed.position)
-    return bool(start) and own == segment.performed.name
 
 
 def _excerpt(

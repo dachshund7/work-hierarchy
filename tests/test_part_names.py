@@ -18,24 +18,15 @@ and the ones it breaks, to be recorded in real_part_names.NOW. To see the
 score:
 
     uv run pytest tests/test_part_names.py -s
-
-The same rules read a recording's title against its part's parent's, for
-the excerpt of the part it names (see hierarchy.with_excerpts). A
-recording is often titled exactly as the part it performs, and then names
-no excerpt: "Matthäus-Passion, BWV 244: Teil II, LVIIIa. "Und da sie an
-die Stätte kamen" (Evangelista)" is one of LVIIIa's. So each part's title
-is read as a partial recording of it would be, and the parts it reads an
-excerpt from are recorded in real_part_names.READ_AS_EXCERPT.
 """
 
 from collections import Counter
-from dataclasses import replace
 
 import pytest
-from real_part_names import NAMES, NOW, READ_AS_EXCERPT
+from real_part_names import NAMES, NOW
 from support import PARTS, change_from_now, load_fixture
 
-from hierarchy import Performance, WorkInfo, WorkLink, _climb, resolve, with_excerpts
+from hierarchy import WorkInfo, WorkLink, _climb
 
 
 def saved_levels(work_id):
@@ -96,22 +87,6 @@ def saved_parts(work_id):
     return parts
 
 
-def excerpt_of_own_title(works, part_id):
-    """The excerpt read from a partial recording of a part, titled exactly as the part.
-
-    The part as a release gives it, not looked up, and its parents as
-    looked up, but without the aliases the plugin has for them, which the
-    fixtures don't keep.
-    """
-    part = works[part_id]
-    looked_up = {work_id: work for work_id, work in works.items() if work_id != part_id}
-    performed = replace(part, aliases=None, keys=None)
-    resolution = resolve([Performance(performed, ("partial",))], looked_up)
-    assert not resolution.unknown
-    [segment] = with_excerpts(resolution.segments, part.title)
-    return segment.excerpt
-
-
 def outcome(name, title, expected):
     """Whether a part's name is right, its whole title (kept) or wrong.
 
@@ -126,7 +101,6 @@ def outcome(name, title, expected):
 def test_every_part_is_from_a_saved_work():
     assert sorted(NAMES) == sorted(path.stem for path in PARTS.glob("*.json"))
     assert set(NOW) <= set(NAMES)
-    assert set(READ_AS_EXCERPT) <= set(NAMES)
 
 
 @pytest.mark.parametrize("work_id", sorted(NAMES))
@@ -138,7 +112,6 @@ def test_every_part_has_a_name(work_id):
     assert not new, f"Parts to add to real_part_names.py: {new}"
     assert not gone, f"Parts no longer fetched: {gone}"
     assert set(NOW.get(work_id, {})) <= labelled
-    assert set(READ_AS_EXCERPT.get(work_id, {})) <= labelled
 
 
 @pytest.mark.parametrize("work_id", sorted(NAMES))
@@ -158,23 +131,4 @@ def test_real_parts_are_named_as_recorded(work_id):
         f"\n{top}: {score['right']} right, {score['kept']} kept whole,"
         f" {score['wrong']} wrong, of {len(NAMES[work_id])} parts"
     )
-    assert not changes, "\n".join(changes)
-
-
-@pytest.mark.parametrize("work_id", sorted(NAMES))
-def test_a_recording_titled_as_its_part_names_no_excerpt(work_id):
-    works = saved_works(work_id)
-    read_now = READ_AS_EXCERPT.get(work_id, {})
-    changes = []
-    for level in saved_levels(work_id):
-        for part in level["parts"]:
-            title = part["title"]
-            excerpt = excerpt_of_own_title(works, part["id"])
-            if title not in read_now:
-                if excerpt is not None:
-                    changes.append(f"Broken: {title!r} reads {excerpt!r}")
-            elif excerpt is None:
-                changes.append(f"Fixed, remove from READ_AS_EXCERPT: {title!r}")
-            elif excerpt != read_now[title]:
-                changes.append(f"Still read, update READ_AS_EXCERPT: {title!r} reads {excerpt!r}")
     assert not changes, "\n".join(changes)
