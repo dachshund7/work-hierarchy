@@ -830,24 +830,5 @@ NOW = {
         # language, and what the track is after it for a section
         "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
     },
-    # Mozart: Die Zauberflöte, K. 620, three numbers of its finales, each a part of an act.
-    # The act named again in other words, after the opera's title, taken for part of the
-    # section: the movement names the act twice, as in "Akt II: Act II. „Du also…“"
-    "b660bb4b-bce2-3f82-ae6e-6f1f75e7304c": {
-        "Die Zauberflöte, K. 620: Act I, Scene XIV. Monologue": "Act I, Scene XIV. Monologue",
-    },
-    "c75b9ad8-afbe-367f-b8e5-9fc859427927": {
-        "Die Zauberflöte: Act I. \"O ew'ge Nacht\" (Tamino, Priests)": "Act I. \"O ew'ge Nacht\" (Tamino, Priests)",
-    },
-    "41ede35c-c4bd-3ca2-98bb-3931fe674747": {
-        "Die Zauberflöte, K. 620, Act 2: \"Bald prangt, den Morgen zu verkünden\"": "Act 2: \"Bald prangt, den Morgen zu verkünden\"",
-        "Die Zauberflöte, K. 620, Act 2: \"Du also bist mein Bräutigam?\"": "Act 2: \"Du also bist mein Bräutigam?\"",
-        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)": "Act II, Finale \"Bald prangt, den Morgen zu verkünden\" (Pamina)",
-        "Die Zauberflöte, K. 620: Act II, Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"": "Act II, Finale \"Bald prangt, den Morgen zu verkünden\" - \"Du also bist mein Bräutigam\"",
-        "Die Zauberflöte, K. 620: Act II, Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)": "Act II, Scene XXVI. \"Du also bist mein Bräutigam?\" (Pamina)",
-        "Die Zauberflöte, K. 620: Act II. \"Du also bist mein Bräutigam?\"": "Act II. \"Du also bist mein Bräutigam?\"",
-        "Die Zauberflöte: Act 2 - \"Du also bist mein Bräutigam\"": "Act 2 - \"Du also bist mein Bräutigam\"",
-        "Die Zauberflöte: II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”": "II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”",
-    },
 }
 # fmt: on

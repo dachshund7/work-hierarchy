@@ -1014,6 +1014,62 @@ def test_part_of_a_movement_keeps_its_title_when_work_title_word_appears_in_it()
     assert first_excerpt(metadata) == "Act I. Prologue"
 
 
+def zauberfloete_passage(disc, number, title):
+    """The tags of a Die Zauberflöte track as a recording of part of its number."""
+    numbers = [p.work for p in performances(recording("zauberfloete", disc, number))]
+    return tagged(numbers[0], title, ALL_WORKS)
+
+
+@pytest.mark.parametrize(
+    ("disc", "number", "title", "excerpt"),
+    [
+        (1, 11, "Die Zauberflöte, K. 620: Act I, Scene XIV. Monologue", "Scene XIV. Monologue"),
+        (
+            1,
+            11,
+            'Die Zauberflöte: Act I. "O ew\'ge Nacht" (Tamino, Priests)',
+            '"O ew\'ge Nacht" (Tamino, Priests)',
+        ),
+        (
+            2,
+            13,
+            'Die Zauberflöte: Act 2 - "Du also bist mein Bräutigam"',
+            '"Du also bist mein Bräutigam"',
+        ),
+        # The level's word after its number, and a number of the title's
+        # own after it, which isn't the part's
+        (
+            2,
+            13,
+            "Die Zauberflöte: II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also"
+            " bist mein Bräutigam?”",
+            "27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”",
+        ),
+    ],
+)
+def test_a_part_of_a_number_is_named_without_its_act_named_again(disc, number, title, excerpt):
+    # Each title names the act of Die Zauberflöte again, in its own words,
+    # as "Act I" for "Akt I"
+    metadata = zauberfloete_passage(disc, number, title)
+    act = "Akt I" if disc == 1 else "Akt II"
+    assert (metadata["movement"], first_excerpt(metadata)) == (f"{act}: {excerpt}", excerpt)
+
+
+def test_only_the_level_by_its_own_number_is_left_out_of_a_part():
+    # The act in other words is left out, but neither another act nor a
+    # number in a set is the act the part is in
+    opera = work("o", "Opera")
+    act = work("a", "Opera: Act 2", parents=[link("o", opera.title, 2)])
+    aria = work("n", "Opera: Act 2. Aria", parents=[link("a", act.title, 1)])
+    works = {"o": opera, "a": act}
+    for title, excerpt in [
+        ("Opera: Atto 2, Aria (Part 2)", "Aria (Part 2)"),
+        ("Opera: Atto 1, Aria (Part 2)", "Atto 1, Aria (Part 2)"),
+        ("Opera: No. 2, Aria (Part 2)", "No. 2, Aria (Part 2)"),
+    ]:
+        assert first_excerpt(tagged(aria, title, works)) == excerpt
+
+
 def test_tracks_of_several_works_are_not_named_after_the_recording():
     # The title names the whole track, not the part of the Ouverture in it
     bourree = work(

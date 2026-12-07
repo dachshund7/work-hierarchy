@@ -204,6 +204,12 @@ _NAME_SEPARATORS_RE = re.compile(r"[\s,;()\[\]\"“”„]+")
 #: Blue Danube: Excerpt". Alone after the work's title, they name no
 #: section (see _names_a_part).
 _EXCERPT_WORDS = frozenset({"excerpt", "extract", "extrait", "auszug", "ausschnitt"})
+#: A level of a work named by a word and its number, either way round:
+#: "Akt II", "Act 2", "II. Akt" (see _without_level).
+_NUMBERED_LEVEL_RE = re.compile(
+    r"(?:(?P<word>[^\W\d_]+)\.?\s+(?P<num>[IVXLCDM]+|\d+)\b"
+    r"|(?P<num_first>[IVXLCDM]+|\d+)\.\s*(?P<word_after>[^\W\d_]+))"
+)
 #: A word alone in brackets at the end of a text (see _ends_as_excerpt)
 _EXCERPT_BRACKET_RE = re.compile(r"[(\[{]\s*(\w+)\s*[)\]}]\s*$")
 
@@ -1449,6 +1455,12 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
     the Ouverture and the Bourrée after it, is titled for all of them, so
     its title names no part of any one.
 
+    A title can name the parent again in its own words, when the parent is
+    a level of a work named by its number: "Die Zauberflöte, K. 620: Act
+    II. "Du also bist mein Bräutigam?"", of a number of "Die Zauberflöte,
+    K. 620: Akt II", names the part '"Du also bist mein Bräutigam?"' (see
+    _without_level).
+
     When the performed work is the work, the title is read against the
     work's own title instead (see _section): Liszt's "Sonata for Piano in B
     minor, S. 178" has no parts on MusicBrainz, and its recordings in
@@ -1470,6 +1482,7 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
             performed.position,
             performed.name,
             _aliases(parent),
+            parent.name if len(segment.path) > 2 else None,
         )
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
 
@@ -1480,19 +1493,64 @@ def _excerpt(
     position: int | None,
     name: str,
     aliases: Sequence[str] = (),
+    level: str | None = None,
 ) -> str | None:
     """The name a recording's title gives part of a part, or None if it's the part's own name.
 
     The part is given by its parent's title, its position in the parent and
     its name, as display_name gives it, and the parent's ``aliases`` if it
-    was looked up (see _without_work). None too if the title names only the
-    parent, or another work after a "/" or ";".
+    was looked up (see _without_work). ``level`` is the parent's own name
+    when the parent is a level of a work above it, as "Akt II" is of
+    "Die Zauberflöte, K. 620" (see _without_level). None too if the title
+    names only the parent, or another work after a "/" or ";".
     """
     excerpt, whole = _part_after_work(title, parent, aliases)
     if not excerpt:
         return None
     excerpt, _, _ = _without_numeral(excerpt, position)
+    if level is not None:
+        excerpt = _without_level(excerpt, level)
     return excerpt if _names_a_part(excerpt, name, parent, whole) else None
+
+
+def _level_number(name: str) -> int | None:
+    """The number of a level named by a word and a number alone: 2 for "Akt II".
+
+    None for a number in a set or a catalogue number, as "No. 2" and "K.
+    620" are.
+    """
+    match = _NUMBERED_LEVEL_RE.fullmatch(name.strip())
+    if match is None:
+        return None
+    word = match.group("word") or match.group("word_after")
+    if _fold(word) in _WORK_NUMBER_WORDS:
+        return None
+    return _numeral_value(match.group("num") or match.group("num_first"))
+
+
+def _without_level(excerpt: str, level: str) -> str:
+    """What a title names after the parent level, when it names that first in its own words.
+
+    The parent is a level named by a word and its number, as each act of
+    Die Zauberflöte is ("Akt II"), and the title names it again its own
+    way, by a word and the same number, either way round, before a
+    separator: "Act II. "Du also bist mein Bräutigam?"", "Act 2 - "Du also
+    bist mein Bräutigam"" and "II. Akt, 27. Auftritt (Pamina, Die drei
+    Knaben)" are each what follows "Die Zauberflöte" in a title of part of
+    a number of "Die Zauberflöte, K. 620: Akt II". Those words don't
+    follow the parent's title, so they're left when it's taken off (see
+    _part_after_work). The part's number is taken off only straight after
+    that, before the level (see _excerpt): "27. Auftritt" numbers the
+    scene, though the number is the act's 27th part too.
+    """
+    number = _level_number(level)
+    match = _NUMBERED_LEVEL_RE.match(excerpt)
+    if number is None or match is None or _level_number(match.group()) != number:
+        return excerpt
+    rest = excerpt[match.end() :].lstrip()
+    if not rest or rest[0] not in _SEPARATORS:
+        return excerpt
+    return _LEADING_SEPARATORS_RE.sub("", rest)
 
 
 def _section(title: str, work: Node) -> str | None:

@@ -167,6 +167,16 @@ The rules:
   1007", what follows the ": " isn't all the movement. Nor when a dash
   follows a bracket, as it then adds the performer or the version to what
   the bracket says: "Music for the Royal Fireworks (excerpt) - Handel".
+  When the movement is in a level of the work named by a word and its
+  number, such as an act of an opera, and the title names that level again
+  its own way, by a word and the same number, either way round, before a
+  separator, the level is left out: "Die Zauberflöte, K. 620: Act I, Scene
+  XIV. Monologue", part of a number of "Die Zauberflöte, K. 620: Akt I",
+  gets the `movement` "Akt I: Scene XIV. Monologue", not "Akt I: Act I,
+  Scene XIV. Monologue", and "Die Zauberflöte: II. Akt, 27. Auftritt
+  (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”" names
+  "27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein
+  Bräutigam?”". A number in a set, as "No. 2" is, is never the level.
   A track that contains other works too, such as the end of the overture
   and the Bourrée after it, keeps the works' names, as its title names them
   all. A dash at the end of the title, which marks a part that runs on into
