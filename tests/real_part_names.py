@@ -1024,36 +1024,12 @@ NOW = {
         # parent's title is kept
         "La bohème: Atto III. La barriera d’Enfer (orchestra)": "Atto III. La barriera d’Enfer (orchestra)",
     },
-    # Symphony no. 8 “Symphony of a Thousand”
-    "e0cc93c7-3ebb-41f7-8586-5c0188cccca8": {
-        # The key, which the part's title adds in the middle of its parent's
-        "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”": "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”",
-        "Symphony no. 8 in E-flat major “Symphony of a Thousand”: Part II. Closing Scene from Goethe's Faust": "Symphony no. 8 in E-flat major “Symphony of a Thousand”: Part II. Closing Scene from Goethe's Faust",
-    },
     # Années de pèlerinage
     "29954628-3a98-41f9-87a1-14dc00bcfbe6": {
         # Titled with the end of its parent's title, not its start
         "Venezia e Napoli, S. 162: no. 1. Gondoliera": "Venezia e Napoli, S. 162: no. 1. Gondoliera",
         "Venezia e Napoli, S. 162: no. 2. Canzone": "Venezia e Napoli, S. 162: no. 2. Canzone",
         "Venezia e Napoli, S. 162: no. 3. Tarantella": "Venezia e Napoli, S. 162: no. 3. Tarantella",
-    },
-    # Symphony no. 2 “Resurrection”
-    "ad8df966-dba7-43d0-8d0e-91e69df5b5ef": {
-        # The key, which the part's title adds in the middle of its parent's
-        "Symphony no. 2 in C minor \"Resurrection\": I. Allegro maestoso": "Symphony no. 2 in C minor \"Resurrection\": I. Allegro maestoso",
-        "Symphony no. 2 in C minor \"Resurrection\": II. Andante moderato": "Symphony no. 2 in C minor \"Resurrection\": II. Andante moderato",
-        "Symphony no. 2 in C minor \"Resurrection\": III. In ruhig fließender Bewegung": "Symphony no. 2 in C minor \"Resurrection\": III. In ruhig fließender Bewegung",
-        "Symphony no. 2 in C minor \"Resurrection\": IV. Urlicht. Sehr feierlich, aber schlicht": "Symphony no. 2 in C minor \"Resurrection\": IV. Urlicht. Sehr feierlich, aber schlicht",
-        "Symphony no. 2 in C minor \"Resurrection\": V. Im Tempo des Scherzos. Wild herausfahrend": "Symphony no. 2 in C minor \"Resurrection\": V. Im Tempo des Scherzos. Wild herausfahrend",
-    },
-    # Symphony no. 5
-    "adcdc472-8b19-4e6f-aa4e-be8c6aea5f8a": {
-        # The key, which the part's title adds in the middle of its parent's
-        "Symphony no. 5 in C-sharp minor: I. Trauermarsch (In gemessenem Schritt. Streng. Wie ein Kondukt)": "Symphony no. 5 in C-sharp minor: I. Trauermarsch (In gemessenem Schritt. Streng. Wie ein Kondukt)",
-        "Symphony no. 5 in C-sharp minor: II. Stürmisch bewegt. Mit größter Vehemenz": "Symphony no. 5 in C-sharp minor: II. Stürmisch bewegt. Mit größter Vehemenz",
-        "Symphony no. 5 in C-sharp minor: III. Scherzo. Kräftig, nicht zu schnell": "Symphony no. 5 in C-sharp minor: III. Scherzo. Kräftig, nicht zu schnell",
-        "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr langsam": "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr langsam",
-        "Symphony no. 5 in C-sharp minor: V. Rondo-Finale. Allegro – Allegro giocoso. Frisch": "Symphony no. 5 in C-sharp minor: V. Rondo-Finale. Allegro – Allegro giocoso. Frisch",
     },
     # Die Walküre, WWV 86B
     "a87e8996-da9e-49a8-80f2-c5d8342b67e6": {
@@ -1069,13 +1045,6 @@ NOW = {
 }
 
 READ_AS_EXCERPT = {
-    # Symphony no. 8 “Symphony of a Thousand”
-    "e0cc93c7-3ebb-41f7-8586-5c0188cccca8": {
-        # Named by its whole title, as its parent's isn't found at its start (see NOW),
-        # and read as "<Work>: <Part>"
-        "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”": "“Veni, creator spiritus”",
-        "Symphony no. 8 in E-flat major “Symphony of a Thousand”: Part II. Closing Scene from Goethe's Faust": "Part II. Closing Scene from Goethe's Faust",
-    },
     # Années de pèlerinage
     "29954628-3a98-41f9-87a1-14dc00bcfbe6": {
         # Named by its whole title, as its parent's isn't found at its start (see NOW),
@@ -1094,26 +1063,6 @@ READ_AS_EXCERPT = {
         # Titled as a work of its own, not starting with its parent's title, so named by
         # its whole title, and read as "<Work>: <Part>"
         "Das Orgelbüchlein: Durch Adams Fall ist ganz verderbt, BWV 705, BV B 27/7b": "Durch Adams Fall ist ganz verderbt, BWV 705, BV B 27/7b",
-    },
-    # Symphony no. 2 “Resurrection”
-    "ad8df966-dba7-43d0-8d0e-91e69df5b5ef": {
-        # Named by its whole title, as its parent's isn't found at its start (see NOW),
-        # and read as "<Work>: <Part>"
-        "Symphony no. 2 in C minor \"Resurrection\": I. Allegro maestoso": "Allegro maestoso",
-        "Symphony no. 2 in C minor \"Resurrection\": II. Andante moderato": "Andante moderato",
-        "Symphony no. 2 in C minor \"Resurrection\": III. In ruhig fließender Bewegung": "In ruhig fließender Bewegung",
-        "Symphony no. 2 in C minor \"Resurrection\": IV. Urlicht. Sehr feierlich, aber schlicht": "Urlicht. Sehr feierlich, aber schlicht",
-        "Symphony no. 2 in C minor \"Resurrection\": V. Im Tempo des Scherzos. Wild herausfahrend": "Im Tempo des Scherzos. Wild herausfahrend",
-    },
-    # Symphony no. 5
-    "adcdc472-8b19-4e6f-aa4e-be8c6aea5f8a": {
-        # Named by its whole title, as its parent's isn't found at its start (see NOW),
-        # and read as "<Work>: <Part>"
-        "Symphony no. 5 in C-sharp minor: I. Trauermarsch (In gemessenem Schritt. Streng. Wie ein Kondukt)": "Trauermarsch (In gemessenem Schritt. Streng. Wie ein Kondukt)",
-        "Symphony no. 5 in C-sharp minor: II. Stürmisch bewegt. Mit größter Vehemenz": "Stürmisch bewegt. Mit größter Vehemenz",
-        "Symphony no. 5 in C-sharp minor: III. Scherzo. Kräftig, nicht zu schnell": "Scherzo. Kräftig, nicht zu schnell",
-        "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr langsam": "Adagietto. Sehr langsam",
-        "Symphony no. 5 in C-sharp minor: V. Rondo-Finale. Allegro – Allegro giocoso. Frisch": "Rondo-Finale. Allegro – Allegro giocoso. Frisch",
     },
     # Die Walküre, WWV 86B
     "a87e8996-da9e-49a8-80f2-c5d8342b67e6": {

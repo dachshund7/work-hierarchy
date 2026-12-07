@@ -1297,7 +1297,11 @@ def _write_standard_tags(metadata: MetadataLike, tags: StandardTags | None) -> N
 
 
 def display_name(
-    title: str, parent_title: str | None, position: int | None, above: Sequence[str] = ()
+    title: str,
+    parent_title: str | None,
+    position: int | None,
+    above: Sequence[str] = (),
+    keys: Sequence[str] = (),
 ) -> tuple[str, int | None, str | None]:
     """A part's name without its parent's title, and the number taken from it.
 
@@ -1311,21 +1315,24 @@ def display_name(
     is not lost when MusicBrainz's numbering and ordering disagree.
     ``above`` has the titles of the levels above the parent, from the top
     down, which decide where the name starts when the parent's title lists
-    its parts (see _own_start).
+    its parts, and ``keys`` the parent's keys, which the part's title can
+    add to the parent's (see _own_start).
     """
     if parent_title is None:
         return title, None, None
     name, number, numeral = _without_numeral(
-        title[_own_start(title, (*above, parent_title)) :], position
+        title[_own_start(title, (*above, parent_title), keys) :], position
     )
     return name or title, number, numeral
 
 
-def _own_start(title: str, above: Sequence[str]) -> int:
+def _own_start(title: str, above: Sequence[str], keys: Sequence[str] = ()) -> int:
     """Where a part's own name starts in its title, given the titles of the levels above it.
 
-    ``above`` runs from the top-level work down to the part's parent. The
-    name starts after the parent's title (see _parent_prefix), unless the
+    ``above`` runs from the top-level work down to the part's parent, and
+    ``keys`` are the parent's keys. The name starts after the parent's
+    title (see _parent_prefix), which can have the parent's key added (see
+    _parent_end), unless the
     parent's title lists its own parts, as the numbers of the
     Matthäus-Passion do: "Matthäus-Passion, BWV 244: Teil I, IVa. "Da
     versammelten sich die Hohenpriester" (Evangelista) - IVb. Cori "Ja nicht
@@ -1346,7 +1353,7 @@ def _own_start(title: str, above: Sequence[str]) -> int:
     """
     if not above:
         return 0
-    end = _parent_prefix_end(title, above[-1])
+    end = _parent_end(title, above[-1], keys)
     if len(above) < 2:
         return end
     grandparent_end = _parent_prefix_end(title, above[-2])
@@ -1359,6 +1366,31 @@ def _own_start(title: str, above: Sequence[str]) -> int:
     if _first_word(title[grandparent_end:]) != _first_word(parents_own):
         return grandparent_end
     return end
+
+
+def _parent_end(title: str, parent: str, keys: Sequence[str]) -> int:
+    """Where the parent's title ends in a part's, which can add the parent's key to it.
+
+    Mahler's symphonies are titled without their keys, and their movements
+    with them: "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr
+    langsam" is a part of "Symphony no. 5", whose key is C-sharp minor. When
+    the parent's title isn't found at the start of the part's (see
+    _parent_prefix), it's looked for again without "in" and one of the
+    parent's keys, as MusicBrainz gives them, never a word that only looks
+    like a key, and that has to be inside the parent's title as the part's
+    quotes it.
+    """
+    end = _parent_prefix_end(title, parent)
+    if end:
+        return end
+    for key in keys:
+        match = re.search(rf"\s+in\s+{re.escape(key)}(?!\w)", title, re.IGNORECASE)
+        if match is None:
+            continue
+        end = _parent_prefix_end(title[: match.start()] + title[match.end() :], parent)
+        if end > match.start():
+            return end + match.end() - match.start()
+    return 0
 
 
 def _first_word(text: str) -> str | None:
@@ -1429,6 +1461,7 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
             parent.title if parent else None,
             position,
             tuple(node.title for node in nodes[:-1]),
+            _keys(parent) if parent else (),
         )
         node = Node(
             id=level.id,
@@ -1555,7 +1588,8 @@ def _is_own_title(title: str, segment: Segment) -> bool:
     its position.
     """
     title = _without_continuation(title.strip())
-    start = _own_start(title, [node.title for node in segment.path[:-1]])
+    above = segment.path[:-1]
+    start = _own_start(title, [node.title for node in above], _keys(above[-1]))
     own, _, _ = _without_numeral(title[start:], segment.performed.position)
     return bool(start) and own == segment.performed.name
 
@@ -1671,6 +1705,11 @@ def _section(title: str, work: Node) -> str | None:
 def _aliases(node: Node) -> tuple[str, ...]:
     """A work's other names on MusicBrainz, if they're known (see WorkInfo.aliases)."""
     return (node.info.aliases if node.info else None) or ()
+
+
+def _keys(node: Node) -> tuple[str, ...]:
+    """A work's keys, if they're known (see WorkInfo.keys)."""
+    return (node.info.keys if node.info else None) or ()
 
 
 def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> bool:

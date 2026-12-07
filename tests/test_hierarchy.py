@@ -330,6 +330,33 @@ def test_display_name_after_the_parent_when_it_goes_on_as_the_parent_does():
 
 
 @pytest.mark.parametrize(
+    ("title", "parent", "key", "position", "expected"),
+    [
+        (
+            "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr langsam",
+            "Symphony no. 5",
+            "C-sharp minor",
+            4,
+            ("Adagietto. Sehr langsam", 4, "IV"),
+        ),
+        # The key in the middle of the parent's title
+        (
+            "Symphony no. 8 in E-flat major “Symphony of a Thousand”: I. “Veni, creator spiritus”",
+            "Symphony no. 8 “Symphony of a Thousand”",
+            "E-flat major",
+            1,
+            ("“Veni, creator spiritus”", 1, "I"),
+        ),
+    ],
+)
+def test_display_name_of_a_part_that_adds_its_parents_key(title, parent, key, position, expected):
+    assert display_name(title, parent, position, keys=(key,)) == expected
+    # Only the parent's own key is taken out
+    assert display_name(title, parent, position, keys=("D major",))[0] == title
+    assert display_name(title, parent, position)[0] == title
+
+
+@pytest.mark.parametrize(
     ("numeral", "value"),
     [("I", 1), ("IV", 4), ("IX", 9), ("XIV", 14), ("XL", 40), ("MCMXC", 1990), ("12", 12)],
 )

@@ -157,7 +157,13 @@ The rules:
   (Evangelista)" is "IVa. "Da versammelten sich die Hohenpriester"
   (Evangelista)", after "Matthäus-Passion, BWV 244: Teil I", and "…: Teil
   II, XXXVIb. "Er ist des Todes schuldig" (Chori)" keeps its "XXXVIb.", as
-  its parent's own name starts with "XXXVIa.".
+  its parent's own name starts with "XXXVIa.". A part's title can add its
+  parent's key, as the movements of Mahler's symphonies do, whose titles
+  lack it: "Symphony no. 5 in C-sharp minor: IV. Adagietto. Sehr langsam"
+  under "Symphony no. 5", whose key on MusicBrainz is C-sharp minor, is
+  "Adagietto. Sehr langsam". When the parent's title isn't found at the
+  start of a part's, it's looked for again without "in" and one of the
+  parent's keys, as MusicBrainz gives them.
 - A track with only part of a movement (MusicBrainz marks the performance
   "partial"), such as one half of an overture in two tracks, is named after
   its recording's title: "Ia. Overture – Adagio" in "Music for the Royal
