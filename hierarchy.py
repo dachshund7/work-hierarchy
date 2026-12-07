@@ -469,42 +469,22 @@ class Node:
     type: str | None
     #: Position in the parent work; None for top-level works or when unknown.
     position: int | None
-    #: See WorkInfo.part_total; None when the work was not looked up.
-    part_total: int | None
     #: Attributes of the relationship to the parent, e.g. "act" or "movement".
     part_attributes: tuple[str, ...]
-    collections: tuple[WorkLink, ...]
-    #: None when the work was not looked up, like part_total.
-    composers: tuple[Artist, ...] | None
     #: Part number to display: the position, or a number parsed from the title.
     number: int | None
     #: The numeral removed from the start of the name, as the title writes
     #: it ("III" for "III. Sequentia"), or None.
     numeral: str | None
-    #: None when the work was not looked up, like part_total.
-    disambiguation: str | None = None
-    #: The work this one arranges (see WorkInfo.arrangement_of); also None
-    #: when the work was not looked up.
-    arrangement_of: WorkLink | None = None
-    #: See WorkInfo.aliases; None when they weren't asked for.
-    aliases: tuple[str, ...] | None = None
-    #: See WorkInfo.keys; None when the work was not looked up.
-    keys: tuple[str, ...] | None = None
-    #: See WorkInfo.lyricists and WorkInfo.languages, used for the lyricist
-    #: tags (see inherited_lyricists) but not in the JSON; None when the
-    #: work was not looked up.
-    lyricists: tuple[Artist, ...] | None = None
-    languages: tuple[str, ...] | None = None
-    #: See WorkInfo.arrangers; None when the work was not looked up.
-    arrangers: tuple[Artist, ...] | None = None
-    #: See WorkInfo.writers; None when the work was not looked up. In the
-    #: JSON as composers are: Picard writes no IDs for writers, and without
-    #: them a song credited to its writer can't be told from a work that
-    #: credits no one for its music, which takes the composers of a work
-    #: above it (see inherited_composers).
-    writers: tuple[Artist, ...] | None = None
+    #: The work, with its credits, keys and parts, or None when it was not
+    #: looked up and only the link to it from its part is known. The
+    #: performed work always has one, from the release.
+    info: WorkInfo | None = None
 
     def to_json(self) -> dict[str, Any]:
+        # What only the work's lookup gives is None when it was not looked up
+        info = self.info
+        arranged = info.arrangement_of if info else None
         return {
             "id": self.id,
             "title": self.title,
@@ -513,30 +493,30 @@ class Node:
             "position": self.position,
             "number": self.number,
             "numeral": self.numeral,
-            "part_total": self.part_total,
+            "part_total": info.part_total if info else None,
             "part_attributes": list(self.part_attributes),
             "collections": [
                 {"id": link.id, "title": link.title, "position": link.position}
-                for link in self.collections
+                for link in (info.collections if info else ())
             ],
-            "composers": None
-            if self.composers is None
-            else [_artist_json(artist) for artist in self.composers],
-            "writers": None
-            if self.writers is None
-            else [_artist_json(artist) for artist in self.writers],
-            "arrangers": None
-            if self.arrangers is None
-            else [
+            "composers": [_artist_json(artist) for artist in info.composers] if info else None,
+            # As composers are: Picard writes no IDs for writers, and without
+            # them a song credited to its writer can't be told from a work
+            # that credits no one for its music, which takes the composers of
+            # a work above it (see inherited_composers)
+            "writers": [_artist_json(artist) for artist in info.writers] if info else None,
+            "arrangers": [
                 {**_artist_json(artist), "instruments": list(artist.instruments)}
-                for artist in self.arrangers
-            ],
-            "disambiguation": self.disambiguation,
+                for artist in info.arrangers
+            ]
+            if info
+            else None,
+            "disambiguation": info.disambiguation if info else None,
             "arrangement_of": None
-            if self.arrangement_of is None
-            else {"id": self.arrangement_of.id, "title": self.arrangement_of.title},
-            "aliases": None if self.aliases is None else list(self.aliases),
-            "keys": None if self.keys is None else list(self.keys),
+            if arranged is None
+            else {"id": arranged.id, "title": arranged.title},
+            "aliases": None if info is None or info.aliases is None else list(info.aliases),
+            "keys": None if info is None or info.keys is None else list(info.keys),
         }
 
 
@@ -861,11 +841,12 @@ def standard_tags(segments: Sequence[Segment]) -> StandardTags:
     if first_movement is None:
         return StandardTags(tuple(works.values()), work_ids=tuple(works))
     section = first_movement.performed_is_work
+    parent = None if section else first_movement.path[-2].info
     return StandardTags(
         work=tuple(works.values()),
         movement=" / ".join(_movement_text(group) for group in movements.values()),
         movementnumber=None if section else first_movement.performed.number,
-        movementtotal=None if section else first_movement.path[-2].part_total,
+        movementtotal=None if parent is None else parent.part_total,
         work_ids=tuple(works),
     )
 
@@ -935,7 +916,11 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
 
 def _unlinked(segments: Sequence[Segment]) -> bool:
     """Whether the performed works have no parent and aren't in a collection (see title_tags)."""
-    return not any(len(segment.path) > 1 or segment.performed.collections for segment in segments)
+    return not any(len(segment.path) > 1 or _collections(segment.performed) for segment in segments)
+
+
+def _collections(node: Node) -> tuple[WorkLink, ...]:
+    return node.info.collections if node.info else ()
 
 
 def _title_movement(title: str) -> tuple[str, int, str] | None:
@@ -1055,50 +1040,52 @@ def _inherited_credits(segment: Segment) -> _Credits:
     is the composer of a verse of a song that credits only its lyricist,
     and the lyricist of one of a song that credits only its composer.
     """
-    work = segment.performed
+    work = segment.performed.info
     composers: tuple[Artist, ...] = ()
     writers: tuple[Artist, ...] = ()
     lyricists: tuple[Artist, ...] = ()
     music = _nearest(segment, _credits_music)
     words = _nearest(segment, _credits_words)
     if music is not None and music is not work:
-        composers = music.composers or ()
+        composers = music.composers
         # Writers credit the words too, so the nearest work crediting the
         # words is theirs, unless one nearer credits them to someone else.
         if words is music:
-            writers = music.writers or ()
+            writers = music.writers
         else:
-            composers += music.writers or ()
+            composers += music.writers
     if words is not None and words is not work and _sung(segment):
         # Its writers too, unless it credits the music, as they were taken
         # as writers then
-        lyricists = (words.lyricists or ()) + (() if words is music else words.writers or ())
+        lyricists = words.lyricists + (() if words is music else words.writers)
     return _Credits(composers, writers, lyricists)
 
 
-def _credits_music(node: Node) -> bool:
+def _credits_music(work: WorkInfo) -> bool:
     """Whether a work credits its music, to composers or to writers (for words and music)."""
-    return bool(node.composers or node.writers)
+    return bool(work.composers or work.writers)
 
 
-def _credits_words(node: Node) -> bool:
+def _credits_words(work: WorkInfo) -> bool:
     """Whether a work credits its words, to librettists, lyricists or writers."""
-    return bool(node.lyricists or node.writers)
+    return bool(work.lyricists or work.writers)
 
 
 def _sung(segment: Segment) -> bool:
     """Whether a performance has words: a language not NO_WORDS_LANGUAGE, and not instrumental."""
-    languages = segment.performed.languages or ()
+    info = segment.performed.info
+    languages = info.languages if info else ()
     has_words = any(language != NO_WORDS_LANGUAGE for language in languages)
     return has_words and INSTRUMENTAL_ATTRIBUTE not in segment.attributes
 
 
-def _nearest(segment: Segment, credits: Callable[[Node], bool]) -> Node | None:
+def _nearest(segment: Segment, credits: Callable[[WorkInfo], bool]) -> WorkInfo | None:
     """The nearest work of the path that ``credits`` its music or words, if any.
 
-    The performed work itself first, then its ancestors.
+    The performed work itself first, then its ancestors, of those looked up.
     """
-    return next((node for node in reversed(segment.path) if credits(node)), None)
+    looked_up = (node.info for node in reversed(segment.path) if node.info)
+    return next((work for work in looked_up if credits(work)), None)
 
 
 def _each_once(groups: Iterable[tuple[Artist, ...]]) -> tuple[Artist, ...]:
@@ -1351,7 +1338,6 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
     nodes = []
     parent: Node | None = None
     for level, parent_link in levels:
-        info = level if isinstance(level, WorkInfo) else None
         # The relationship to the level above was recorded on this level.
         position = parent_link.position if parent_link else None
         name, number, numeral = display_name(
@@ -1363,20 +1349,10 @@ def _climb(work: WorkInfo, works: Mapping[str, WorkInfo]) -> tuple[tuple[Node, .
             name=name,
             type=level.type,
             position=position,
-            part_total=info.part_total if info else None,
             part_attributes=parent_link.attributes if parent_link else (),
-            collections=info.collections if info else (),
-            composers=info.composers if info else None,
             number=position if position is not None else number,
             numeral=numeral,
-            disambiguation=info.disambiguation if info else None,
-            arrangement_of=info.arrangement_of if info else None,
-            aliases=info.aliases if info else None,
-            keys=info.keys if info else None,
-            lyricists=info.lyricists if info else None,
-            languages=info.languages if info else None,
-            arrangers=info.arrangers if info else None,
-            writers=info.writers if info else None,
+            info=level if isinstance(level, WorkInfo) else None,
         )
         nodes.append(node)
         parent = node
@@ -1464,7 +1440,7 @@ def with_excerpts(segments: Sequence[Segment], recording_title: str | None) -> l
             parent.title,
             performed.position,
             performed.name,
-            parent.aliases or (),
+            _aliases(parent),
         )
     return [replace(segment, excerpt=excerpt) if excerpt else segment]
 
@@ -1528,8 +1504,13 @@ def _section(title: str, work: Node) -> str | None:
     minor, S. 178: [Recapitulation]", though "Yesterday: (live)" then names
     the version "(live)".
     """
-    name, whole = _part_after_work(title, work.title, work.aliases or ())
+    name, whole = _part_after_work(title, work.title, _aliases(work))
     return name if _names_a_part(name, work.name, work.title, whole) else None
+
+
+def _aliases(node: Node) -> tuple[str, ...]:
+    """A work's other names on MusicBrainz, if they're known (see WorkInfo.aliases)."""
+    return (node.info.aliases if node.info else None) or ()
 
 
 def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> bool:
@@ -2010,9 +1991,10 @@ def _work_index(
             index < len(path) and path[index].id == node.id for path in paths
         ):
             continue
-        if not any(index == len(path) - 1 for path in paths) or node.part_total:
+        info = node.info
+        if not any(index == len(path) - 1 for path in paths) or (info and info.part_total):
             return index, original
-        arranges = node.arrangement_of
+        arranges = info.arrangement_of if info else None
         if arranges is None:
             continue
         if arranges.id not in works:

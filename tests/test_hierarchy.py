@@ -365,7 +365,7 @@ def test_unknown_ancestors_are_reported():
         "Die Zauberflöte, K. 620: Akt I",
         "Die Zauberflöte: Akt I. No. 1 Introduktion „Zu Hilfe! Zu Hilfe!” (Tamino, Damen)",
     ]
-    assert segment.path[0].part_total is None
+    assert segment.path[0].info is None
 
 
 def test_climb_continues_once_parent_is_known():
