@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
 WORKS = FIXTURES / "works"
 TITLES = FIXTURES / "titles"
+PARTS = FIXTURES / "part_names"
 
 
 def load_fixture(name: str) -> dict:

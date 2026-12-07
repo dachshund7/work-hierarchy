@@ -749,6 +749,8 @@ The repository is the plugin: Picard installs it by cloning it, and loads
 - `tests/test_real_titles.py`: the sections read from the titles of every
   recording of part of a few works, each with the works it performs,
   against the sections a reader says they name (`tests/real_titles.py`).
+- `tests/test_part_names.py`: the names given to every part of a few works,
+  against the names a reader gives them (`tests/real_part_names.py`).
 - `conftest.py`: stops pytest importing the top-level `__init__.py`, which
   only works inside Picard.
 - `scripts/fetch_fixtures.py`: re-downloads the test fixtures in

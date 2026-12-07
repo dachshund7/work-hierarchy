@@ -30,6 +30,7 @@ hierarchy = importlib.util.module_from_spec(_spec)
 sys.modules["hierarchy"] = hierarchy
 _spec.loader.exec_module(hierarchy)
 WorkInfo = hierarchy.WorkInfo
+WorkLink = hierarchy.WorkLink
 performances = hierarchy.performances
 resolve = hierarchy.resolve
 
@@ -80,7 +81,10 @@ WORKS = [
 # Zauberflöte's finales, parts of its acts, whose sections are read as a
 # part's are, after the act ("Akt I: „O ew’ge Nacht“"): the plugin
 # doesn't look a part up, so only their recordings are saved, and the act
-# and opera they need are looked up for them.
+# and opera they need are looked up for them. Then two parts of numbers of
+# the Matthäus-Passion, a level further down, whose titles start their
+# number's, the only ones of its 48 with partial recordings: one is titled
+# exactly as the part, and names no section.
 TITLE_WORKS = [
     "df6d181d-989e-3aa7-a1e5-63cfd6b9f048",  # Sonata for Piano in B minor, S. 178
     "d9d35627-5442-4bff-8a29-b1b67a3ab021",  # Sibelius: Sinfonia nro 7 C-duuri, op. 105
@@ -94,6 +98,41 @@ TITLE_WORKS = [
     "b660bb4b-bce2-3f82-ae6e-6f1f75e7304c",  # Die Zauberflöte: Akt I. No. 8 Finale „Zum Ziele …”
     "c75b9ad8-afbe-367f-b8e5-9fc859427927",  # Die Zauberflöte: Akt I. „Zurück!” … „O ewige Nacht”
     "41ede35c-c4bd-3ca2-98bb-3931fe674747",  # Die Zauberflöte: Akt II. No. 21 Finale „Bald prangt”
+    "125a2a0d-1569-3975-bb27-7069bb6f5039",  # Matthäus-Passion: Teil II, XLVa. "Auf das Fest …"
+    "f7c2153d-5ad8-32dc-ab9e-aca3cea28708",  # Matthäus-Passion: Teil II, LVIIIa. "Und da sie an …"
+]
+
+# Works whose parts' names are tested: each is saved to tests/fixtures/part_names/
+# with the levels above it and every level below it that has parts (see
+# save_parts), from which the plugin names each part without its parent's
+# title (see hierarchy._climb), for tests/test_part_names.py. Operas, by act
+# and number, and in Die Walküre by scene; oratorios and Passions, whose
+# numbers' titles list their own parts ("Teil I, IVa. … - IVb. Cori …"),
+# or name a part the work doesn't have ("Teil I, I. Coro" in the
+# Weihnachts-Oratorium); works in parts, numbered and lettered, such as the
+# Requiems; Mahler's 2nd, 5th and 8th, whose movements add the key their
+# symphony's title lacks; sets of sets, such as The Well-Tempered Clavier
+# and Années de pèlerinage; and simpler ones.
+PART_WORKS = [
+    "e208c5f5-5d37-3dfc-ac0b-999f207c9e46",  # Die Zauberflöte, K. 620
+    "765c54af-eff4-40ce-8f86-d8aa1c8138d4",  # La bohème
+    "e0cc93c7-3ebb-41f7-8586-5c0188cccca8",  # Symphony no. 8 “Symphony of a Thousand”
+    "13a54c2c-4075-47a4-aba8-ed399e1c2578",  # Requiem v B-moll, op. 89, B. 165
+    "5ba9868e-f053-4520-8957-6a9fedb2455a",  # Requiem in D minor, K. 626
+    "426b7e1c-68e7-42cf-9cae-4ba34feddf67",  # Messiah, HWV 56
+    "45afb3b2-18ac-4187-bc72-beb1b1c194ba",  # Matthäus-Passion, BWV 244
+    "bd511c33-29d3-332d-b2b7-7753d3cf42af",  # The Well-Tempered Clavier
+    "1d51e560-2a59-4e97-8943-13052b6adc03",  # Goldberg-Variationen, BWV 988
+    "29954628-3a98-41f9-87a1-14dc00bcfbe6",  # Années de pèlerinage
+    "54dacada-b00c-34b6-bbbb-e89855c7219f",  # Le Sacre du printemps
+    "273fea50-59bf-4711-81c8-035502b40c24",  # Symphony no. 4 in B-flat major, op. 60
+    "13c7fae5-83ee-4a34-be2f-efbf7a0e6639",  # Ouvertüre nach französischer Art h-Moll, BWV 831
+    "049c7f6c-f16f-4f4f-ba8a-e626aebb6971",  # 10 Choral Preludes, BV B 27
+    "ad8df966-dba7-43d0-8d0e-91e69df5b5ef",  # Symphony no. 2 “Resurrection”
+    "adcdc472-8b19-4e6f-aa4e-be8c6aea5f8a",  # Symphony no. 5
+    "a87e8996-da9e-49a8-80f2-c5d8342b67e6",  # Die Walküre, WWV 86B
+    "2fc5f337-e5f6-41d0-9c91-95d42908f2ba",  # Weihnachts-Oratorium, BWV 248
+    "b16e5420-5d26-4760-9491-0fdb5ca2bcf2",  # Johannes-Passion, BWV 245
 ]
 
 # The inc parameters Picard 3.0 uses for a release lookup with track
@@ -119,6 +158,7 @@ USER_AGENT = (
 FIXTURES = ROOT / "tests" / "fixtures"
 WORKS_DIR = FIXTURES / "works"
 TITLES_DIR = FIXTURES / "titles"
+PARTS_DIR = FIXTURES / "part_names"
 
 _last_request = 0.0
 
@@ -316,6 +356,80 @@ def save_titles(path: Path, work_id: str, recordings: list[dict]) -> list[dict]:
     return saved
 
 
+def save_parts(path: Path, work_id: str) -> None:
+    """Save a work and each level below it that has parts, one a line, with their parts.
+
+    Each level with its keys, and each part with its ID, title and
+    position: what the plugin reads to name it (see hierarchy._climb). A
+    part is saved under the parent the plugin climbs to from it (see
+    WorkInfo.parent), as no other is used to name it: no. 28 of the
+    Johannes-Passion is a part of "Johannes-Passion, BWV 245" and of
+    "Johannes-Passion, BWV 245.1", and is named in the first. A part in a
+    collection isn't one, as a collection is no parent. Every part is
+    looked up, as only its lookup says whether it has parts and which
+    parent the plugin climbs to.
+
+    The levels above the work are saved too, each with the one part the
+    climb comes up through, as the climb names the work's parts with the
+    titles of the levels above them, and the work's parent is the
+    grandparent of its parts. A collection isn't one: Der Ring des
+    Nibelungen is a collection of Die Walküre, not its parent. Sorted by
+    title, and the parts by position, so that a fetch shows in the diff
+    what MusicBrainz's editors have changed.
+    """
+    lookups: dict[str, WorkInfo] = {}
+
+    def look_up(level_id: str) -> WorkInfo:
+        if level_id not in lookups:
+            lookups[level_id] = WorkInfo.from_json(get(f"work/{level_id}", ["work-rels"]))
+        return lookups[level_id]
+
+    def level(work: WorkInfo, parts: Iterable[tuple[WorkInfo, WorkLink]]) -> dict:
+        return {
+            "id": work.id,
+            "title": work.title,
+            **({"keys": list(work.keys)} if work.keys else {}),
+            "parts": sorted(
+                (
+                    {"id": part.id, "title": part.title, "position": link.position}
+                    for part, link in parts
+                ),
+                key=lambda part: (part["position"] is None, part["position"] or 0, part["title"]),
+            ),
+        }
+
+    top = look_up(work_id)
+    levels = []
+    seen = {work_id}
+    below = top
+    while (link := below.parent()) is not None and link.id not in seen:
+        seen.add(link.id)
+        above = look_up(link.id)
+        levels.append(level(above, [(below, link)]))
+        below = above
+    pending = [work_id]
+    count = 0
+    while pending:
+        work = look_up(pending.pop())
+        parts = []
+        for link in work.parts:
+            if link.is_collection or link.id in seen:
+                continue
+            part = look_up(link.id)
+            climbs_to = part.parent()
+            if climbs_to is not None and climbs_to.id == work.id:
+                seen.add(part.id)
+                parts.append((part, link))
+        if parts:
+            levels.append(level(work, parts))
+            pending += [part.id for part, _ in parts]
+            count += len(parts)
+    levels.sort(key=lambda level: (level["title"], level["id"]))
+    lines = ",\n".join(json.dumps(level, ensure_ascii=False) for level in levels)
+    path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    print(f"parts of {top.title}: {count}")
+
+
 def main() -> None:
     WORKS_DIR.mkdir(parents=True, exist_ok=True)
     TITLES_DIR.mkdir(exist_ok=True)
@@ -362,6 +476,10 @@ def main() -> None:
     print("works")
     for work_id in WORKS:
         works[work_id] = fetch_work(work_id)
+
+    PARTS_DIR.mkdir(exist_ok=True)
+    for work_id in PART_WORKS:
+        save_parts(PARTS_DIR / file_name(work_id), work_id)
 
 
 if __name__ == "__main__":

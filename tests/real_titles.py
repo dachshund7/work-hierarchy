@@ -769,6 +769,27 @@ SECTIONS = {
         "Die Zauberflöte: Akt II. Nr. 21 Finale „Holdes Mädchen, sieh uns an!“ (Drei Knaben, Pamina)": "Nr. 21 Finale „Holdes Mädchen, sieh uns an!“ (Drei Knaben, Pamina)",
         "Die Zauberflöte: II. Akt, 27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”": "27. Auftritt (Pamina, Die drei Knaben). Pamina: “Du also bist mein Bräutigam?”",
     },
+    # Matthäus-Passion, BWV 244: Teil II, XLVa. "Auf das Fest aber hatte der Landpfleger
+    # Gewohnheit" (Evangelista, Pilatus, Uxor Pilati, Chori), a part of a number
+    "125a2a0d-1569-3975-bb27-7069bb6f5039": {
+        "Matthäus-Passion, BWV 244: Chor: Barrabam!": "Chor: Barrabam!",
+        # The part by its first words, or the recitative that starts it
+        "Matthäus-Passion, BWV 244: Rezitativ: Auf das Fest": ("Rezitativ: Auf das Fest", None),
+        "Matthäus-Passion, BWV 244: Teil II: Chorus (1, 2): Barrabam!": "Chorus (1, 2): Barrabam!",
+        "Matthäus-Passion, BWV 244: Teil II: Evangelista: Auf das Fest aber": ("Evangelista: Auf das Fest aber", "Auf das Fest aber", None),
+        "Matthäus-Passion, BWV 244: Teil II: Evangelista: Pilatus sprach zu ihnen": ("Evangelista: Pilatus sprach zu ihnen", "Pilatus sprach zu ihnen"),
+    },
+    # Matthäus-Passion, BWV 244: Teil II, LVIIIa. "Und da sie an die Stätte kamen"
+    # (Evangelista), a part of a number
+    "f7c2153d-5ad8-32dc-ab9e-aca3cea28708": {
+        "Matthäus-Passion, BWV 244: Rezitativ (Tenor) \"Und da wurden zween Mörder mit ihm gekreuzigt\"": "Rezitativ (Tenor) \"Und da wurden zween Mörder mit ihm gekreuzigt\"",
+        # Of a recording linked to LVIIIb, LVIIIc and LVIIId too, whose title names them all
+        "Matthäus-Passion, BWV 244: Second Part. No. 67 Recitative: “Und da wurden zween Mörder” (Evangelist, chorus)": None,
+        # Titled as the part
+        "Matthäus-Passion, BWV 244: Teil II, LVIIIa. \"Und da sie an die Stätte kamen\" (Evangelista)": None,
+        # Of a recording linked to LVIIIb too, whose title names both
+        "Matthäus-Passion, BWV 244: Teil II, LVIIIa. \"Und da wurden zween Mörder mit ihm gekreuziget\" (Evangelista) / Teil II, LVIIIb. Cori \"Der du den Tempel Gottes zerbrichst\"": None,
+    },
 }
 
 NOW = {

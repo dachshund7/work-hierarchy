@@ -20,6 +20,7 @@ uv run pytest                            # whole suite, a few seconds
 uv run pytest tests/test_hierarchy.py::test_display_name
 uv run pytest -k soundtrack
 uv run pytest tests/test_real_titles.py -s  # how many real titles' sections are right
+uv run pytest tests/test_part_names.py -s   # how many real parts are named right
 uv run ruff check . && uv run ruff format --check .
 uv run ty check
 uv run scripts/fetch_fixtures.py         # re-download fixtures from MusicBrainz (network)
@@ -135,13 +136,30 @@ the order in which `MainWindow.stop_network_requests` stops, and that
   finales are parts of its acts, read for the section of a part, which
   follows the act in the movement: many of their titles name the act again,
   in English ("Die Zauberflöte, K. 620: Act II. "Du also bist mein
-  Bräutigam?""). The test compares each title's excerpt, which for a work
-  performed whole is its movement.
+  Bräutigam?""). Two parts of numbers of the Matthäus-Passion are a level
+  further down, and titled as their number starts ("Matthäus-Passion, BWV
+  244: Teil II, LVIIIa. …"). The test compares each title's excerpt, which
+  for a work performed whole is its movement.
   `tests/real_titles.py` says which section each title names, judged by a
   reader rather than by the rules, and lists in `NOW` the titles the plugin
   reads wrongly today, with what it gives. A change to how titles are read
   fails it with the real titles the change fixes and breaks: update `NOW`
   to record them.
+- `tests/test_part_names.py`: the name the plugin's climb (`_climb`) gives
+  every part of a few works, saved in `tests/fixtures/part_names/` under
+  the parent the plugin climbs to, with its position and the titles and
+  keys of the levels above it. Operas and oratorios start their numbers'
+  titles with their acts', often shortened ("Die Zauberflöte: Akt I. No. 1
+  Introduktion …" under "Die Zauberflöte, K. 620: Akt I"), Mahler's 2nd,
+  5th and 8th add their key in the middle, and the Passions' numbers list
+  the parts below them, whose titles then start their parent's.
+  `tests/real_part_names.py` names each part as a reader would and lists in
+  `NOW` the parts named wrongly today, as `real_titles.py` does for titles.
+  The test also reads each part's title as a partial recording's: titled
+  as its part, a recording names no excerpt, and `READ_AS_EXCERPT` records
+  the parts it does for today. `_parent_prefix` both finds the parent's
+  title in a part's and the work's in a track's, so a change to it must be
+  checked against both tests.
 - `tests/test_plugin.py`: the plugin, loaded by Picard's own plugin classes
   and running inside Picard 3's real album and track loading. Only the
   application object and the web service are faked. Lookups queue on
@@ -174,12 +192,17 @@ names of its aliases, which the plugin has for a work performed whole once
 it's looked up. A part of another work isn't looked up, so for one only
 the works above it are saved, as its recordings need them. Many aliases are titles of tracks, sections and all
 ("Piano Sonata in B minor, S. 178: Andante sostenuto"), not other names of
-the work.
+the work. A work ID in `PART_WORKS` saves the levels above the work, and
+each of its parts and of theirs all the way down, under the parent the
+plugin climbs to (`WorkInfo.parent`), with each level's keys. Their names
+then need labels in `tests/real_part_names.py`.
 
 Reading sections from titles is guesswork from their shape, and each rule
 written for a made-up title has tended to break real ones. Check a change
 to it against `tests/test_real_titles.py`, and prefer naming no section to
-naming a wrong one.
+naming a wrong one. Check a change to how parts are named against
+`tests/test_part_names.py` too, where a part's whole title is better than
+a name cut in the wrong place.
 
 The same goes for reviews. A finding about how titles are read needs a
 real title: one in `tests/fixtures/titles/`, or a recording's title on
