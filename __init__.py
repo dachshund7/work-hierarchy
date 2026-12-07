@@ -12,6 +12,7 @@ from picard.track import NonAlbumTrack
 from PyQt6.QtNetwork import QNetworkReply
 
 from .hierarchy import (
+    CREDIT_TAGS,
     WorkInfo,
     apply_recording_date,
     apply_tags,
@@ -376,15 +377,25 @@ def _tag_standalone(api, track, metadata, performed, write_tags):
         segments = resolve(performed, lookup.works).segments
         # Nothing new if the lookups failed, so the track is left alone.
         if segments != tagged:
-            _update_standalone_track(track, write_tags, segments)
+            _update_standalone_track(track, write_tags, segments, credits)
 
     lookup = AncestorLookup(api, _store, [performed], finished, abandoned)
     lookup.start()
     tagged = resolve(performed, lookup.works).segments
-    write_tags(metadata, tagged)
+    before = _credits(metadata)
+    try:
+        write_tags(metadata, tagged)
+    finally:
+        # Even if tagging failed partway, so the lookups can still tag the
+        # track, taking back what it added
+        credits = (before, _credits(metadata))
 
 
-def _update_standalone_track(track, write_tags, segments):
+def _credits(metadata):
+    return [[metadata.getall(name) for name in group] for group in CREDIT_TAGS]
+
+
+def _update_standalone_track(track, write_tags, segments, credits):
     """Tag a standalone recording whose lookups finished after it loaded.
 
     Picard finishes loading a standalone recording as soon as the track
@@ -393,16 +404,64 @@ def _update_standalone_track(track, write_tags, segments):
     written to the original metadata and those steps repeated, so the
     scripts see them, and the files updated. Tags changed in Picard since
     the track loaded, those its scripts didn't give it, are kept.
+
+    The tags deleted when the track loaded, for want of what the lookups
+    found, were deleted from its files too, and Picard deletes a file's
+    deleted tags again whenever it updates the file: Die Zauberflöte's
+    "Akt I: No. 1 Introduktion" would never get its movementtotal, and a
+    file that had one would lose it when saved. Those the track has now
+    are no longer deleted from the files. One of them deleted from a file
+    in Picard meanwhile can't be told from the others, and comes back.
+
+    The credits inherited when the track loaded, the ``credits`` tags
+    before and after it was tagged, are taken back first, as the tags only
+    ever have credits added. One inherited from a work known then may not
+    be now: a recording of a song and of a verse two levels below it has
+    a segment for the song, which inherits its show's writer, until the
+    lookups find the level between them, and then one for the verse alone,
+    which credits its own writer. Credits another plugin has changed since
+    are left as they are, each group of CREDIT_TAGS together: had its
+    track processor renamed the composers, the IDs and sort names taken
+    back alone would leave the inherited composer's name with no ID, and
+    it would be added again. A tag the track didn't have is removed, not
+    deleted, so its files keep their own, as they would on an album, where
+    credits are never deleted: with "Clear existing tags" off, a file of
+    that recording with a writer would otherwise lose it when saved, and
+    so would any file added to the track later. A credit deleted from one
+    of the files in Picard meanwhile stays deleted from it, as Picard keeps
+    a file's deleted tags when it updates the file. The plugin never deletes
+    credits, so the deletion was made in Picard: undone, a file of that
+    recording with a writer would be saved with it after all.
     """
     loaded = Metadata(track.orig_metadata)
     _run_scripts(track, loaded)
     changes = track.metadata.diff(loaded)
+    now = _credits(track.orig_metadata)
+    for group, old, new, current in zip(CREDIT_TAGS, *credits, now, strict=True):
+        if old == new or current != new:
+            continue
+        for name, values in zip(group, old, strict=True):
+            if values:
+                track.orig_metadata[name] = values
+            else:
+                _remove(track.orig_metadata, name)
+                # Picard copied the credit to the files, over their own
+                for file in track.files:
+                    if name in file.metadata.deleted_tags:
+                        # Deleted from the file in Picard meanwhile
+                        continue
+                    if file.orig_metadata.getall(name):
+                        file.metadata[name] = file.orig_metadata.getall(name)
+                    else:
+                        _remove(file.metadata, name)
     write_tags(track.orig_metadata, segments)
     track.metadata.copy(track.orig_metadata)
     _run_scripts(track, track.metadata)
     track.metadata.update(changes)
+    found = {name for name in loaded.deleted_tags if name in track.metadata}
     if track.files:
         for file in track.files:
+            file.metadata.deleted_tags.difference_update(found)
             # This updates the track's row too.
             track.update_file_metadata(file)
     else:
@@ -410,6 +469,12 @@ def _update_standalone_track(track, write_tags, segments):
     album = track.album
     if album is not None:
         album.update(update_tracks=False)
+
+
+def _remove(metadata, name):
+    """Remove a tag without deleting it: Picard deletes a deleted tag from the files too."""
+    metadata.delete(name)
+    metadata.deleted_tags.discard(name)
 
 
 def _run_scripts(track, metadata):

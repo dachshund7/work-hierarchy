@@ -59,6 +59,16 @@ JSON_TAG = "work_hierarchy"
 
 MOVEMENT_TAGS = ("movement", "movementnumber", "movementtotal", "showmovement")
 
+#: The tags apply_tags adds inherited credits to, and never takes any from
+#: (see apply_composer_tags, apply_writer_tags and apply_lyricist_tags), in
+#: groups whose values go together: the nth composer has the nth sort name
+#: and the nth ID.
+CREDIT_TAGS = (
+    ("composer", "composersort", "musicbrainz_composerid"),
+    ("writer", "~writersort"),
+    ("lyricist", "~lyricistsort"),
+)
+
 #: Script variable, "%_workid%" in tagger scripts, holding the MusicBrainz
 #: IDs of the works the work tag names, by which tracks are grouped (see
 #: _work_index). musicbrainz_workid has the performed works' instead: for a

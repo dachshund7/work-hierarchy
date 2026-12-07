@@ -4,9 +4,12 @@ import gc
 import json
 import logging
 import weakref
+from functools import partial
 from unittest.mock import MagicMock
 
+import pytest
 from picard.album import AlbumStatus, NatAlbum
+from picard.file import File
 from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
 from PyQt6 import QtNetwork
@@ -63,6 +66,26 @@ def load_standalone(picard_env, recording):
     file.metadata = Metadata()
     t.files.append(file)
     t._parse_recording(recording)
+    return t, file
+
+
+def load_standalone_with_file(picard_env, recording, path, tags=None):
+    """A standalone recording with a real file, which has ``tags``, attached as it loads.
+
+    Picard copies the track's tags to its files once it has loaded, and
+    again when the plugin updates the track: File.copy_metadata, which
+    keeps the tags deleted the first time deleted (see
+    _update_standalone_track). The file needn't exist.
+    """
+    picard_env.tagger.nats = NatAlbum()
+    t = NonAlbumTrack(recording["id"])
+    picard_env.tagger.nats.tracks.append(t)
+    file = File(str(path))
+    for name, value in (tags or {}).items():
+        file.orig_metadata[name] = value
+        file.metadata[name] = value
+    t.files.append(file)
+    t._recording_request_finished(recording, None, None)
     return t, file
 
 
@@ -861,6 +884,190 @@ def test_standalone_recording_keeps_changes_made_while_looking_up(picard_env):
     assert "title" in t.metadata.deleted_tags
     [file_metadata] = file.copy_metadata.call_args.args
     assert file_metadata["comment"] == "Edited in Picard"
+
+
+def act_without_credits_in_an_opera_credited_to_a_writer(work):
+    """Akt I crediting no one, and Die Zauberflöte crediting Mozart as its writer."""
+    if work["id"] == AKT_I:
+        work["relations"] = [r for r in work["relations"] if r.get("target-type") != "artist"]
+    elif work["id"] == ZAUBERFLOETE:
+        composer_as_writer(work)
+
+
+def load_act_and_part_of_its_number(picard_env, path, file_tags):
+    """A recording of Akt I and of a part of its first number, crediting the
+    number's composer and librettist, loaded standalone with a file.
+
+    Until the number is looked up, the act is a segment of its own, and
+    inherits the opera's writer, cached from a recording of the act loaded
+    before. Then the act is part of the number's segment, which inherits no
+    writer. Returns the track, its file and the lookups' ``serve``.
+    """
+    edit = act_without_credits_in_an_opera_credited_to_a_writer
+    act_work = load_work(AKT_I)
+    edit(act_work)
+    # As a release gives it: its parent, but not its parts
+    act_work["relations"] = [rel for rel in act_work["relations"] if rel["direction"] == "backward"]
+    act = {"type": "performance", "target-type": "work", "attributes": [], "work": act_work}
+    act_recording = {**zauberfloete_recording(), "id": "00000000-0000-0000-0000-000000000002"}
+    load_standalone(picard_env, {**act_recording, "relations": [act]})
+    picard_env.web.serve(edit=edit)
+
+    recording = zauberfloete_recording()
+    [performance] = [rel for rel in recording["relations"] if rel.get("type") == "performance"]
+    number = performance["work"]
+    [act_link] = [rel for rel in number["relations"] if rel["type"] == "parts"]
+    credits = [rel for rel in number["relations"] if rel["type"] != "parts"]
+    number_link = {
+        **act_link,
+        "work": {**act_link["work"], "id": number["id"], "title": number["title"]},
+    }
+    part_id = "00000000-0000-0000-0000-000000000003"
+    performance["work"] = {
+        **number,
+        "id": part_id,
+        "title": f"{number['title']}: Zu Hilfe!",
+        "relations": [*credits, number_link],
+    }
+    recording["relations"].append(act)
+    t, file = load_standalone_with_file(picard_env, recording, path, file_tags)
+    assert tags(t, "writer", "~writersort") == {
+        "writer": ["Wolfgang Amadeus Mozart"],
+        "~writersort": ["Mozart, Wolfgang Amadeus"],
+    }
+    return t, file, partial(picard_env.web.serve, fail=frozenset({part_id}), edit=edit)
+
+
+@pytest.mark.parametrize("file_writer", [[], ["Emanuel Schikaneder"]])
+@pytest.mark.parametrize("clear_existing_tags", [False, True])
+def test_standalone_recording_loses_the_credits_its_lookups_take_back(
+    picard_env, tmp_path, clear_existing_tags, file_writer
+):
+    picard_env.settings["clear_existing_tags"] = clear_existing_tags
+    file_tags = {"writer": file_writer} if file_writer else {}
+    t, file, serve = load_act_and_part_of_its_number(picard_env, tmp_path / "track.flac", file_tags)
+    assert file.metadata.getall("writer") == ["Wolfgang Amadeus Mozart"]
+
+    serve()
+
+    assert tags(t, "writer", "~writersort") == {"writer": [], "~writersort": []}
+    # Taken back, not deleted: a file keeps its own writer, as on an album,
+    # unless Picard clears the existing tags
+    assert file.metadata.getall("writer") == ([] if clear_existing_tags else file_writer)
+    assert "writer" not in file.metadata.deleted_tags
+    assert "writer" not in t.orig_metadata.deleted_tags
+
+
+@pytest.mark.parametrize("file_writer", [[], ["Emanuel Schikaneder"]])
+def test_standalone_recording_keeps_a_credit_deleted_from_a_file_while_looking_up(
+    picard_env, tmp_path, file_writer
+):
+    file_tags = {"writer": file_writer} if file_writer else {}
+    t, file, serve = load_act_and_part_of_its_number(picard_env, tmp_path / "track.flac", file_tags)
+    # Deleted from the file alone, as when it's selected in Picard
+    file.metadata.delete("writer")
+
+    serve()
+
+    assert tags(t, "writer") == {"writer": []}
+    # Picard keeps it deleted when it updates the file, so it's saved without it
+    assert file.metadata.getall("writer") == []
+    assert "writer" in file.metadata.deleted_tags
+
+
+def test_standalone_recording_keeps_credits_another_plugin_changed_with_their_sort_names(
+    picard_env, tmp_path
+):
+    t, _, serve = load_act_and_part_of_its_number(picard_env, tmp_path / "track.flac", {})
+    # As another plugin's track processor, run after this one, would leave
+    # it: the names changed, but not their sort names
+    for metadata in (t.metadata, t.orig_metadata):
+        metadata["writer"] = ["W. A. Mozart"]
+
+    serve()
+
+    # The sort name stays with the name it sorts
+    assert tags(t, "writer", "~writersort") == {
+        "writer": ["W. A. Mozart"],
+        "~writersort": ["Mozart, Wolfgang Amadeus"],
+    }
+
+
+def test_standalone_recording_is_tagged_when_its_first_tagging_failed(picard_env, monkeypatch):
+    apply_tags = picard_env.module.apply_tags
+    calls = []
+
+    def apply_tags_failing_first(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise RuntimeError("broken")
+        apply_tags(*args, **kwargs)
+
+    monkeypatch.setattr(picard_env.module, "apply_tags", apply_tags_failing_first)
+    t, _ = load_standalone(picard_env, zauberfloete_recording())
+    assert t.loaded
+
+    picard_env.web.serve()
+
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+
+
+@pytest.mark.parametrize("clear_existing_tags", [False, True])
+def test_standalone_recording_files_get_the_tags_its_lookups_find(
+    picard_env, tmp_path, clear_existing_tags
+):
+    picard_env.settings["clear_existing_tags"] = clear_existing_tags
+    recording = zauberfloete_recording()
+    t, file = load_standalone_with_file(
+        picard_env, recording, tmp_path / "track.flac", {"movementtotal": "99"}
+    )
+    # Not known until the act is looked up, so deleted from the track and
+    # the file when the track loaded
+    assert "movementtotal" in file.metadata.deleted_tags
+    t.metadata.delete("title")
+
+    picard_env.web.serve()
+
+    assert t.metadata["movementtotal"] == "31"
+    assert file.metadata["movementtotal"] == "31"
+    assert "movementtotal" not in file.metadata.deleted_tags
+    # A tag deleted in Picard meanwhile stays deleted
+    assert "title" in file.metadata.deleted_tags
+
+
+@pytest.mark.parametrize("clear_existing_tags", [False, True])
+def test_standalone_recording_files_get_the_section_its_lookups_find(
+    picard_env, tmp_path, clear_existing_tags
+):
+    picard_env.settings["clear_existing_tags"] = clear_existing_tags
+    sibelius = load_work("d9d35627-5442-4bff-8a29-b1b67a3ab021")
+    # A release's works have no aliases, and without the English one the
+    # title names no section
+    del sibelius["aliases"]
+    recording = {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "title": "Symphony no. 7 in C, op. 105: II. Vivacissimo; Adagio",
+        "length": 1000,
+        "artist-credit": [],
+        "relations": [
+            {
+                "type": "performance",
+                "target-type": "work",
+                "direction": "forward",
+                "attributes": ["partial"],
+                "work": sibelius,
+            }
+        ],
+    }
+    t, file = load_standalone_with_file(picard_env, recording, tmp_path / "track.flac")
+    assert "movement" in file.metadata.deleted_tags
+
+    picard_env.web.serve()
+
+    assert t.metadata["movement"] == "II. Vivacissimo; Adagio"
+    assert file.metadata["movement"] == "II. Vivacissimo; Adagio"
+    assert file.metadata["showmovement"] == "1"
+    assert not {"movement", "showmovement"} & file.metadata.deleted_tags
 
 
 def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):

@@ -56,6 +56,9 @@ WORKS = [
     "4d11e286-273a-3a80-b8a6-386272c3bbbc",  # Wachet auf, ruft uns die Stimme, BV B 27/2
     "937fff7e-a992-3606-8fd6-5a402f581d9e",  # Nun komm, der Heiden Heiland, BWV 659.2
     "d729ebbf-c2d5-3193-a698-96ef50541fa6",  # Schübler-Choräle: Wachet auf, BWV 645
+    # Die Zauberflöte's first number, looked up for its act as the parent of
+    # a part of it
+    "a18ad05c-98c1-386a-a7ef-8ee99a126bf3",
 ]
 
 # Works whose recordings in several tracks are linked to them as partial,

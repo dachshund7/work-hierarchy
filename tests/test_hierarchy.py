@@ -1877,10 +1877,11 @@ def test_json_includes_keys():
         # aren't looked up, and the release gives no work's keys.
         assert [node["keys"] for node in segment["path"]] == [["B minor"], None]
 
-    # Empty for a work looked up that has none, as the opera here
+    # Empty for a work looked up that has none, as the opera and the number
+    # here
     segments = resolve(performances(recording("zauberfloete", 1, 2)), ALL_WORKS).segments
     opera, _, number = json.loads(to_json(segments))["segments"][0]["path"]
-    assert (opera["keys"], number["keys"]) == ([], None)
+    assert (opera["keys"], number["keys"]) == ([], [])
 
     # Unknown for a work not looked up, as the act here
     segments = resolve(performances(recording("zauberfloete", 1, 2)), {}).segments
