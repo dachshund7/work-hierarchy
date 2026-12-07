@@ -781,26 +781,18 @@ NOW = {
         "Bohemian Rhapsody (operatic section – a cappella mix)": None,
         "Bohemian Rhapsody (rock part)": None,
         "[A Night at the Opera] / Bohemian Rhapsody (intro)": None,
-        # In brackets, in another work's title
+        # In brackets, in another work's title, and of a recording linked to
+        # "Resurrection" too, whose title is never read for a section
         "Resurrection (Including Drum Solo, & End Part Of \"Bohemian Rhapsody\")": None,
     },
     # Strauss: An der schönen blauen Donau, op. 314, titled in German, its tracks in many
     # languages, and in compilations and films
     "6763c20d-f2df-3347-8a0e-7abad42a5a56": {
-        # A compilation or a city before the separator, taken for the work's title in
-        # another language, and what the track is after it for a section
+        # A compilation before the separator, taken for the work's title in another
+        # language, and what the track is after it for a section
         "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
-        "Viennese Waltzes: Introduction to the Music": "Introduction to the Music",
-        "Wien - Medley": "Medley",
         # The version after the separator, taken for a section
         "On the Beautiful, Blue Danube: Excerpt": "Excerpt",
-    },
-    # Stravinsky: Le Sacre du printemps, partial recordings of the whole work, which has
-    # two parts
-    "54dacada-b00c-34b6-bbbb-e89855c7219f": {
-        # An album before the separator, taken for the work's title in another
-        # language, and another work's track after it for a section
-        "Violent Delights: A Rose and Its Thorns": "A Rose and Its Thorns",
     },
 }
 # fmt: on

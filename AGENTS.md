@@ -99,17 +99,19 @@ timeout, which rate-limited lookups for a box set can exceed. When the pinned
   `FakeMetadata` from `support`).
 - `tests/test_real_titles.py`: the sections read from every title of every
   partial recording of a few works, most with no parts, saved in
-  `tests/fixtures/titles/`. Liszt's Piano Sonata in B minor, S. 178, and
+  `tests/fixtures/titles/` with the works each recording performs, so each
+  is read as in Picard. Liszt's Piano Sonata in B minor, S. 178, and
   Sibelius's 7th have sections titled in many ways. Till Eulenspiegel's
   titles add catalogue numbers its title lacks, and Ravel's Introduction et
   allegro's title names its sections. The partial recordings of Boléro and
-  Bohemian Rhapsody are mostly excerpts, live versions and medleys, whose
-  titles name none: they test the rules that keep such titles from naming a
-  section. Those of An der schönen blauen Donau, L'Apprenti sorcier and Le
-  Sacre du printemps are titled in other languages than the work, or for a
-  film or compilation ("Der Zauberlehrling: Hilferufe", "2001: The Beautiful
-  Blue Danube Waltz (excerpt)"), so what's before a separator isn't always
-  the work.
+  Bohemian Rhapsody are mostly excerpts and live versions, whose titles
+  name none: they test the rules that keep such titles from naming a
+  section. Their medleys are linked to each of their works, so their titles
+  aren't read at all. Those of An der schönen blauen Donau, L'Apprenti
+  sorcier and Le Sacre du printemps are titled in other languages than the
+  work, or for a film or compilation ("Der Zauberlehrling: Hilferufe",
+  "2001: The Beautiful Blue Danube Waltz (excerpt)"), so what's before a
+  separator isn't always the work.
   `tests/real_titles.py` says which section each title names, judged by a
   reader rather than by the rules, and lists in `NOW` the titles the plugin
   reads wrongly today, with what it gives. A change to how titles are read
@@ -135,11 +137,12 @@ To cover a new case, add the release to `RELEASES` or the work ID to `WORKS` in
 downloads every fixture again, so check the diff for MusicBrainz edits that
 change existing results. Fixtures are saved without aliases, so tests of
 aliases build their work nodes inline. A work ID in `TITLE_WORKS` saves the
-titles of the work's partial recordings too, each of which then needs its
-section in `tests/real_titles.py`, and the work with the names of its
-aliases, which the plugin has for a work performed whole once it's looked
-up. Many aliases are titles of tracks, sections and all ("Piano Sonata in B
-minor, S. 178: Andante sostenuto"), not other names of the work.
+work's partial recordings too, with the works each performs, whose titles
+then need their sections in `tests/real_titles.py`, and the work with the
+names of its aliases, which the plugin has for a work performed whole once
+it's looked up. Many aliases are titles of tracks, sections and all
+("Piano Sonata in B minor, S. 178: Andante sostenuto"), not other names of
+the work.
 
 Reading sections from titles is guesswork from their shape, and each rule
 written for a made-up title has tended to break real ones. Check a change

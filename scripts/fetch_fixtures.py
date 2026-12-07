@@ -13,6 +13,7 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -59,14 +60,17 @@ WORKS = [
 
 # Works whose recordings in several tracks are linked to them as partial,
 # most with no parts on MusicBrainz. Each is fetched as the plugin looks it
-# up, with its aliases, and the titles of its partial recordings are saved
-# to tests/fixtures/titles/, for tests/test_real_titles.py to read sections
-# from. Liszt's sonata is also the work of the tracks of A Liszt Recital.
-# Till Eulenspiegel's titles add catalogue numbers its title lacks ("op. 28:
+# up, with its aliases, and its partial recordings are saved to
+# tests/fixtures/titles/, with the works each performs, for
+# tests/test_real_titles.py to read sections from their titles. Liszt's
+# sonata is also the work of the tracks of A Liszt Recital. Till
+# Eulenspiegel's titles add catalogue numbers its title lacks ("op. 28:
 # Epilog"), and Introduction et allegro's title names its own sections. Most
-# partial recordings of Boléro and Bohemian Rhapsody are excerpts, live
-# versions and medleys, whose titles name no section ("Boléro (excerpt)",
-# "Queen Medley: Bohemian Rhapsody / Killer Queen"). Those of An der schönen
+# partial recordings of Boléro and Bohemian Rhapsody are excerpts and live
+# versions, whose titles name no section ("Boléro (excerpt)", "Bohemian
+# Rhapsody (reprise)"), and medleys, linked to each of their works, whose
+# titles aren't read at all ("Queen Medley: Bohemian Rhapsody / Killer
+# Queen / …"). Those of An der schönen
 # blauen Donau, L'Apprenti sorcier and Le Sacre du printemps are often
 # titled in another language than the work, or for the film or compilation
 # they're from: "Der Zauberlehrling: Hilferufe", "Fantasia 2000: The
@@ -100,9 +104,10 @@ FIXTURES = ROOT / "tests" / "fixtures"
 _last_request = 0.0
 
 
-def get(path: str, inc: list[str]) -> dict:
+def get(path: str, inc: list[str], **query: str | int) -> dict:
     global _last_request
-    url = f"https://musicbrainz.org/ws/2/{path}?fmt=json&inc={'+'.join(inc)}"
+    params = {"fmt": "json", "inc": "+".join(inc), **query}
+    url = f"https://musicbrainz.org/ws/2/{path}?{urllib.parse.urlencode(params, safe='+')}"
     for attempt in range(5):
         time.sleep(max(0.0, _last_request + 1.1 - time.monotonic()))
         _last_request = time.monotonic()
@@ -156,22 +161,81 @@ def save(path: Path, document: dict) -> None:
     )
 
 
-def save_titles(path: Path, work: dict) -> None:
-    """Save the ID and title of each recording of part of a work, one a line.
+def recordings_of(work_id: str) -> list[dict]:
+    """Every recording of a work, with the works each performs and their parents.
+
+    A work lookup gives its recordings, but not the other works they
+    perform, and Picard reads no section from the title of a recording of
+    several works: "Wien - Medley" is linked to "An der schönen blauen
+    Donau, op. 314" and five songs. Browsed a hundred at a time.
+    """
+    recordings: list[dict] = []
+    while True:
+        page = get(
+            "recording",
+            ["work-rels", "work-level-rels"],
+            work=work_id,
+            limit=100,
+            offset=len(recordings),
+        )
+        recordings += page["recordings"]
+        if not page["recordings"] or len(recordings) >= page["recording-count"]:
+            return recordings
+
+
+#: What the plugin reads of a relationship between works, and of a work
+#: other than the performed work's own lookup.
+RELATION_KEYS = ("type", "target-type", "direction", "ordering-key", "attributes")
+WORK_KEYS = ("id", "title", "type", "disambiguation")
+
+
+def _only(node: dict, keys: tuple[str, ...]) -> dict:
+    """A node with only some of its keys, those it has a value for."""
+    return {key: node[key] for key in keys if node.get(key) not in (None, "", [])}
+
+
+def _performed_work(work: dict) -> dict:
+    """A work a recording performs, with what places it in a hierarchy, as a release gives it.
+
+    Its parts and parents, and the works it arranges, but not the works
+    that arrange it, which the plugin doesn't read: Boléro has hundreds.
+    """
+    relations = [
+        {**_only(rel, RELATION_KEYS), "work": _only(rel["work"], WORK_KEYS)}
+        for rel in work.get("relations") or ()
+        if rel.get("target-type") == "work"
+        and (
+            rel.get("type") == "parts"
+            or (rel.get("type") == "arrangement" and rel.get("direction") == "backward")
+        )
+    ]
+    return {**_only(work, WORK_KEYS), "relations": relations}
+
+
+def save_titles(path: Path, work_id: str, recordings: list[dict]) -> None:
+    """Save each recording of part of a work, one a line, with the works it performs.
 
     One a line, sorted by title, so that a fetch shows in the diff which
-    titles MusicBrainz's editors have added, changed or removed.
+    titles MusicBrainz's editors have added, changed or removed. The works
+    are kept in the web service's order, as the plugin keeps the first
+    link to a work: "The Sorcerer's Apprentice, extract" is linked twice to
+    "L'Apprenti sorcier", and only the first link is partial.
     """
-    recordings = sorted(
-        (
-            {"id": rel["recording"]["id"], "title": rel["recording"]["title"]}
-            for rel in work["relations"]
-            if rel.get("target-type") == "recording"
+    saved = []
+    for recording in recordings:
+        links = [
+            {**_only(rel, RELATION_KEYS), "work": _performed_work(rel["work"])}
+            for rel in recording.get("relations") or ()
+            if rel.get("target-type") == "work" and rel.get("type") == "performance"
+        ]
+        if any(
+            rel["work"]["id"] == work_id
             and hierarchy.PARTIAL_ATTRIBUTE in rel.get("attributes", ())
-        ),
-        key=lambda recording: (recording["title"], recording["id"]),
-    )
-    lines = ",\n".join(json.dumps(recording, ensure_ascii=False) for recording in recordings)
+            for rel in links
+        ):
+            saved.append({"id": recording["id"], "title": recording["title"], "relations": links})
+    saved.sort(key=lambda recording: (recording["title"], recording["id"]))
+    lines = ",\n".join(json.dumps(recording, ensure_ascii=False) for recording in saved)
     path.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
 
 
@@ -209,11 +273,11 @@ def main() -> None:
     titles_dir = FIXTURES / "titles"
     titles_dir.mkdir(exist_ok=True)
     for work_id in TITLE_WORKS:
-        work = get(f"work/{work_id}", ["work-rels", "artist-rels", "recording-rels", "aliases"])
+        work = get(f"work/{work_id}", ["work-rels", "artist-rels", "aliases"])
         # Only the aliases' names, which are all the plugin reads of them
         aliases = [{"name": alias["name"]} for alias in work.get("aliases") or ()]
         save(works_dir / f"{work_id}.json", {**trim(work), "aliases": aliases})
-        save_titles(titles_dir / f"{work_id}.json", work)
+        save_titles(titles_dir / f"{work_id}.json", work_id, recordings_of(work_id))
         print(f"titles of {work['title']}")
 
 
