@@ -1205,9 +1205,9 @@ def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env,
 
     picard_env.web.serve()
 
-    # The scripts run twice again, then Picard runs them for the file, which
-    # it doesn't strip.
-    assert stripped == [True, True, False]
+    # The scripts run again on the new tags, then Picard runs them for the
+    # file, which it doesn't strip.
+    assert stripped == [True, False]
     assert t.metadata["work"] == "Die Zauberflöte, K. 620"
 
 
@@ -1235,7 +1235,15 @@ def test_stopped_standalone_recording_is_left_alone(picard_env):
     file.copy_metadata.assert_not_called()
 
 
-def test_standalone_recording_keeps_changes_made_while_looking_up(picard_env):
+@pytest.mark.parametrize("says_when_scripts_ran", [True, False])
+def test_standalone_recording_keeps_changes_made_while_looking_up(
+    picard_env, monkeypatch, says_when_scripts_ran
+):
+    if not says_when_scripts_ran:
+        # As in a Picard that doesn't call the track's callback once its
+        # scripts have run: the tags they left are found by running them
+        # again.
+        monkeypatch.setattr(picard_env.module, "_when_scripts_ran", lambda track, func: None)
     recording = zauberfloete_recording()
     t, file = load_standalone(picard_env, recording)
     t.metadata["comment"] = "Edited in Picard"
@@ -1248,6 +1256,88 @@ def test_standalone_recording_keeps_changes_made_while_looking_up(picard_env):
     assert "title" in t.metadata.deleted_tags
     [file_metadata] = file.copy_metadata.call_args.args
     assert file_metadata["comment"] == "Edited in Picard"
+
+
+def test_standalone_recording_takes_a_script_changed_while_looking_up(picard_env):
+    enable_script(picard_env.settings, "$set(comment,first)")
+    t, _ = load_standalone(picard_env, zauberfloete_recording())
+    assert t.metadata["comment"] == "first"
+
+    # Changed in Options before the lookups end: what the old script gave
+    # isn't an edit made in Picard.
+    enable_script(picard_env.settings, "$set(comment,second)")
+    picard_env.web.serve()
+
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+    assert t.metadata["comment"] == "second"
+
+
+def test_standalone_recording_runs_the_callback_picard_set_before_loading(picard_env):
+    recording = zauberfloete_recording()
+    t = standalone_track(picard_env, recording)
+    works = []
+
+    def loaded():
+        works.append(t.metadata["work"])
+        # As a processor of the file it adds to the track may
+        t.metadata["comment"] = "Set as a file was added"
+
+    t.run_when_loaded(loaded)
+    t._parse_recording(recording)
+    picard_env.web.serve()
+
+    # Once, as the track loaded, and after the scripts' tags were noted:
+    # what it set isn't theirs.
+    assert works == ["Die Zauberflöte, K. 620: Akt I"]
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+    assert t.metadata["comment"] == "Set as a file was added"
+
+
+def test_standalone_recording_loads_if_the_tags_its_scripts_left_cannot_be_noted(
+    picard_env, monkeypatch, caplog, tmp_path
+):
+    class Uncopyable(Metadata):
+        def copy(self, other, copy_images=True):
+            raise RuntimeError("broken")
+
+    monkeypatch.setattr(picard_env.module, "Metadata", Uncopyable)
+    recording = zauberfloete_recording()
+    t = standalone_track(picard_env, recording)
+    file = File(str(tmp_path / "a.flac"))
+    t.run_when_loaded(partial(t.add_file, file))
+    t._recording_request_finished(recording, None, None)
+
+    # Loaded all the same, with its file
+    assert (t.loaded, t.status, t.errors) == (True, None, [])
+    assert t.files == [file]
+    assert any("broken" in error for error in plugin_errors(caplog))
+
+    t.metadata["comment"] = "Edited in Picard"
+    picard_env.web.serve()
+
+    # The scripts were run again for the tags they left.
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+    assert t.metadata["comment"] == "Edited in Picard"
+
+
+def test_file_moved_to_a_standalone_recording_loading_gets_the_tags_its_lookups_find(
+    picard_env, tmp_path
+):
+    recording = zauberfloete_recording()
+    t = standalone_track(picard_env, recording)
+    file = File(str(tmp_path / "a.flac"))
+    file.orig_metadata["movementtotal"] = "99"
+    file.metadata["movementtotal"] = "99"
+    # As Tagger.move_file_to_nat attaches a file while its recording loads
+    t.run_when_loaded(partial(t.add_file, file))
+    t._recording_request_finished(recording, None, None)
+    assert t.files == [file]
+    assert "movementtotal" in file.metadata.deleted_tags
+
+    picard_env.web.serve()
+
+    assert file.metadata["work"] == "Die Zauberflöte, K. 620"
+    assert file.metadata["movementtotal"] == "31"
 
 
 def act_without_credits_in_an_opera_credited_to_a_writer(work):

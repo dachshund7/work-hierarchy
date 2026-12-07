@@ -539,6 +539,25 @@ def _tag_standalone(api, track, metadata, performed, write_tags):
     """Tag a standalone recording with what is known, and again if its lookups find more."""
     token = object()
     _standalone_lookups[track] = token
+    # The tags as the tagger scripts left them when the track loaded, to
+    # tell the tags changed in Picard since (see _update_standalone_track).
+    # Kept here, so a load that fails before the scripts run leaves the
+    # callback writing to a lookup that is abandoned.
+    scripted = None
+
+    def scripts_ran():
+        nonlocal scripted
+        try:
+            loaded = Metadata()
+            loaded.copy(track.metadata, copy_images=False)
+        except Exception:
+            # Picard runs this unguarded, as it loads the track. The scripts
+            # are run again for the tags they left instead.
+            api.logger.error("%s", traceback.format_exc())
+        else:
+            scripted = loaded
+
+    _when_scripts_ran(track, scripts_ran)
 
     def abandoned():
         # Being reloaded, or reloaded since, or removed.
@@ -554,7 +573,7 @@ def _tag_standalone(api, track, metadata, performed, write_tags):
         segments = resolve(performed, lookup.works).segments
         # Nothing new if the lookups failed, so the track is left alone.
         if segments != tagged:
-            _update_standalone_track(track, write_tags, segments, credits)
+            _update_standalone_track(track, write_tags, segments, credits, scripted)
 
     lookup = AncestorLookup(api, _store, [performed], finished, abandoned, loaded=True)
     lookup.start()
@@ -568,11 +587,32 @@ def _tag_standalone(api, track, metadata, performed, write_tags):
         credits = (before, _credits(metadata))
 
 
+def _when_scripts_ran(track, func):
+    """Call ``func`` once Picard has run the tagger scripts on a standalone recording loading.
+
+    Picard calls the track's callback right after the scripts, as it
+    finishes loading, and keeps only one. One it set already, to move a
+    file to the track (Tagger.move_file_to_nat), is called after ``func``,
+    as that changes the track's tags, and whatever ``func`` does, so the
+    file always gets there.
+    """
+    previous = getattr(track, "callback", None)
+
+    def scripts_ran():
+        try:
+            func()
+        finally:
+            if previous is not None:
+                previous()
+
+    track.callback = scripts_ran
+
+
 def _credits(metadata):
     return [[metadata.getall(name) for name in group] for group in CREDIT_TAGS]
 
 
-def _update_standalone_track(track, write_tags, segments, credits):
+def _update_standalone_track(track, write_tags, segments, credits, scripted):
     """Tag a standalone recording whose lookups finished after it loaded.
 
     Picard finishes loading a standalone recording as soon as the track
@@ -580,7 +620,12 @@ def _update_standalone_track(track, write_tags, segments, credits):
     metadata, then runs the tagger scripts on the metadata. The tags are
     written to the original metadata and those steps repeated, so the
     scripts see them, and the files updated. Tags changed in Picard since
-    the track loaded, those its scripts didn't give it, are kept.
+    the track loaded are kept: those that differ from the tags as the
+    scripts left them then, ``scripted``. Running the scripts again
+    instead would take, for an edit, the output of a script changed
+    meanwhile, or of one whose output differs from run to run, such as
+    one that sets the date it ran. That is still done if Picard didn't
+    say when the scripts ran (``scripted`` is None).
 
     The tags deleted when the track loaded, for want of what the lookups
     found, were deleted from its files too, and Picard deletes a file's
@@ -616,9 +661,10 @@ def _update_standalone_track(track, write_tags, segments, credits):
     "Akt I: No. 1 Introduktion" with a cover each would both be saved with
     both, and a cover added to the track in Picard meanwhile would be lost.
     """
-    loaded = Metadata(track.orig_metadata)
-    _run_scripts(track, loaded)
-    changes = track.metadata.diff(loaded)
+    if scripted is None:
+        scripted = Metadata(track.orig_metadata)
+        _run_scripts(track, scripted)
+    changes = track.metadata.diff(scripted)
     now = _credits(track.orig_metadata)
     for group, old, new, current in zip(CREDIT_TAGS, *credits, now, strict=True):
         if old == new or current != new:
@@ -643,7 +689,7 @@ def _update_standalone_track(track, write_tags, segments, credits):
     track.metadata.images = images
     _run_scripts(track, track.metadata)
     track.metadata.update(changes)
-    found = {name for name in loaded.deleted_tags if name in track.metadata}
+    found = {name for name in scripted.deleted_tags if name in track.metadata}
     if track.files:
         for file in track.files:
             file.metadata.deleted_tags.difference_update(found)
@@ -669,8 +715,10 @@ def _run_scripts(track, metadata):
     scripts, with run_scripts(metadata, strip_whitespace=True). Picard 3.0.6
     no longer strips it and run_scripts takes no strip_whitespace, so the
     old call fails there. The scripts must run as Picard ran them when the
-    track loaded: a script's "$set(work,%work% )" leaves a space that 3.0.6
-    keeps, and stripping it here would count as a change made in Picard.
+    track loaded, so the tags are those Picard would give it: a script's
+    "$set(work,%work% )" leaves a space that 3.0.6 keeps. Where the tags as
+    the scripts left them then are rebuilt by running the scripts again,
+    stripping it would also count as a change made in Picard.
     """
     if "strip_whitespace" in inspect.signature(track.run_scripts).parameters:
         track.run_scripts(metadata, strip_whitespace=True)
