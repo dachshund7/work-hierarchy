@@ -35,6 +35,13 @@ BV_B_27_2 = "4d11e286-273a-3a80-b8a6-386272c3bbbc"
 BV_B_27_3 = "0596a71a-8239-48c9-89ce-76f70dfaee15"
 BWV_645 = "d729ebbf-c2d5-3193-a698-96ef50541fa6"
 BWV_659_2 = "937fff7e-a992-3606-8fd6-5a402f581d9e"
+# Bach Nostalghia's other works: those looked up as parents, and those
+# performed whole
+BWV_552 = "c4bcc1b8-43de-4cc0-b761-44471d7f316a"
+BWV_971 = "97a2c256-65d3-4da7-a633-6624261a7cf4"
+KOMMST_DU_NUN = "325faba8-c37b-48dd-9a08-9f54acc43e30"
+SICILIANO = "c58e3082-2ca6-3b3c-bec4-fea34c9b320b"
+TOCCATA = "d34155e2-4a26-434f-89a9-60b857922c16"
 
 
 def track(album, disc, number):
@@ -1117,16 +1124,20 @@ def test_a_part_that_arranges_a_whole_work_is_looked_up_as_the_work(picard_env):
 
 def test_each_track_of_an_album_is_resolved_on_its_own(picard_env):
     web = picard_env.web
-    release = load_fixture("bach_nostalghia")
-    # Only the two parts of Busoni's set, whose works all have fixtures
-    medium = release["media"][0]
-    medium["tracks"] = medium["tracks"][1:3]
-    album = start_album_load(release)
+    album = start_album_load(load_fixture("bach_nostalghia"))
     web.serve()
 
+    # The works performed whole in other tracks are looked up with the
+    # parents, while the parts of Busoni's set wait for the chorales they
+    # arrange, which tell whether they're works
+    assert web.requested == [
+        *(BV_B_27, KOMMST_DU_NUN, BWV_971, BWV_552, SICILIANO, TOCCATA),
+        *(BWV_659_2, BWV_645),
+        *(BV_B_27_3, BV_B_27_2),
+    ]
+    assert album.loaded
     # Together, neither part would be the work, but they're in tracks of
     # their own
-    assert web.requested == [BV_B_27, BWV_659_2, BWV_645, BV_B_27_3, BV_B_27_2]
     for number, work in (
         (2, "Nun komm' der Heiden Heiland, BWV 659, BV B 27/3"),
         (3, "Wachet auf, ruft uns die Stimme, BWV 645, BV B 27/2"),
@@ -1135,6 +1146,14 @@ def test_each_track_of_an_album_is_resolved_on_its_own(picard_env):
         assert (t.metadata["work"], t.metadata["movement"]) == (work, "")
         [segment] = json.loads(t.metadata["work_hierarchy"])["segments"]
         assert segment["work_index"] == 1
+    # The rest are movements, or works performed whole
+    assert [
+        (t.metadata["work"], t.metadata["movement"])
+        for t in (track(album, 1, 1), track(album, 1, 9))
+    ] == [
+        ("Präludium und Fuge Es-Dur, BWV 552, BV B 22", "Präludium"),
+        ("Toccata, BV 287", ""),
+    ]
 
 
 def test_error_while_tagging_still_finishes_the_album(picard_env, monkeypatch):

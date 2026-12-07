@@ -155,9 +155,13 @@ the order in which `MainWindow.stop_network_requests` stops, and that
 
 Fixtures are real MusicBrainz data, trimmed to what Picard and the plugin read.
 To cover a new case, add the release to `RELEASES` or the work ID to `WORKS` in
-`scripts/fetch_fixtures.py` and run it, rather than writing JSON by hand. It
-downloads every fixture again, so check the diff for MusicBrainz edits that
-change existing results. Fixtures are saved without aliases, so tests of
+`scripts/fetch_fixtures.py` and run it, rather than writing JSON by hand. For a
+release, it looks up the works the plugin would, those `resolve()` says are
+missing, so the whole release can be loaded in a test; `WORKS` is for works no
+release needs. It downloads every fixture again, so check the diff for
+MusicBrainz edits that change existing results. MusicBrainz orders a work's
+keys differently from one answer to the next, so most files differ only in
+that order: revert those. Fixtures are saved without aliases, so tests of
 aliases build their work nodes inline. A work ID in `TITLE_WORKS` saves the
 work's partial recordings too, with the works each performs, whose titles
 then need their sections in `tests/real_titles.py`, and the work with the

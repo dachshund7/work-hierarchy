@@ -1,7 +1,7 @@
 """Download test fixtures from the MusicBrainz web service.
 
 Fetches each release the way Picard 3 does with "Use track relationships"
-enabled, plus every ancestor work the plugin would look up, and saves them
+enabled, plus every work the plugin would look up for it, and saves them
 under tests/fixtures/, without the parts neither Picard nor the plugin needs.
 
     uv run scripts/fetch_fixtures.py
@@ -10,11 +10,14 @@ under tests/fixtures/, without the parts neither Picard nor the plugin needs.
 import http.client
 import importlib.util
 import json
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +31,7 @@ sys.modules["hierarchy"] = hierarchy
 _spec.loader.exec_module(hierarchy)
 WorkInfo = hierarchy.WorkInfo
 performances = hierarchy.performances
+resolve = hierarchy.resolve
 
 RELEASES = {
     # J.S. Bach, Keyboard Suites (2016): several tracks contain two movements.
@@ -42,23 +46,17 @@ RELEASES = {
     "liszt_recital": "361e0fc4-8e7d-4976-869f-2df09dd105ca",
 }
 
-# Works fetched on their own, as a release would give them: "50/50" (2011),
-# a soundtrack that lists the songs the film uses, and three of those songs,
-# credited to composers, to writers and to no one. Then the two chorales of
-# Bach Nostalghia, which are looked up once they're works, and the works they
-# arrange, one of them in a collection.
+# Works fetched on their own, which no release here has the plugin look
+# up: "50/50" (2011), a soundtrack that lists the songs the film uses, and
+# three of those songs, credited to composers, to writers and to no one.
+# Then Die Zauberflöte's first number, looked up for its act as the parent
+# of a part of it, which a test builds.
 WORKS = [
     "0833c785-e98e-4df4-896a-4c3a5532042c",  # 50/50
     "192334a0-9459-47b0-8108-04ebfa8379e3",  # Yellow Ledbetter
     "cd9694f3-ade2-3ad6-a6e3-34edeb338928",  # High and Dry
     "c990f0f6-6dc4-4172-bfaa-cbdfe4cdbce7",  # Bricks or Coconuts
-    "0596a71a-8239-48c9-89ce-76f70dfaee15",  # Nun komm' der Heiden Heiland, BV B 27/3
-    "4d11e286-273a-3a80-b8a6-386272c3bbbc",  # Wachet auf, ruft uns die Stimme, BV B 27/2
-    "937fff7e-a992-3606-8fd6-5a402f581d9e",  # Nun komm, der Heiden Heiland, BWV 659.2
-    "d729ebbf-c2d5-3193-a698-96ef50541fa6",  # Schübler-Choräle: Wachet auf, BWV 645
-    # Die Zauberflöte's first number, looked up for its act as the parent of
-    # a part of it
-    "a18ad05c-98c1-386a-a7ef-8ee99a126bf3",
+    "a18ad05c-98c1-386a-a7ef-8ee99a126bf3",  # Die Zauberflöte: Akt I. No. 1 Introduktion
 ]
 
 # Works whose recordings in several tracks are linked to them as partial,
@@ -101,8 +99,19 @@ RELEASE_INC = [
     "recording-level-rels", "work-level-rels",
 ]  # fmt: skip
 
-USER_AGENT = "picard-work-hierarchy-fixtures/0.3 ( https://github.com/dachshund7/work-hierarchy )"
+# The plugin's, from its manifest: ty checks this script as Python 3.10,
+# which has no tomllib.
+_version = re.search(
+    r'^version = "([^"]+)"$', (ROOT / "MANIFEST.toml").read_text(encoding="utf-8"), re.MULTILINE
+)
+assert _version
+VERSION = _version.group(1)
+USER_AGENT = (
+    f"picard-work-hierarchy-fixtures/{VERSION} ( https://github.com/dachshund7/work-hierarchy )"
+)
 FIXTURES = ROOT / "tests" / "fixtures"
+WORKS_DIR = FIXTURES / "works"
+TITLES_DIR = FIXTURES / "titles"
 
 _last_request = 0.0
 
@@ -162,6 +171,63 @@ def save(path: Path, document: dict) -> None:
     path.write_text(
         json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
     )
+
+
+def file_name(work_id: str) -> str:
+    """The name of a work's fixture, once its ID is known to be one.
+
+    The ID comes from MusicBrainz's answers, as the target of a
+    relationship, so it's checked before it names a file. It must be as
+    MusicBrainz writes IDs, which is how the tests ask for them.
+    """
+    try:
+        valid = str(uuid.UUID(work_id)) == work_id
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(f"Not a MusicBrainz ID: {work_id!r}")
+    return f"{work_id}.json"
+
+
+def fetch_work(work_id: str, aliases: bool = False) -> WorkInfo:
+    """Look up a work, save it, and return it as the plugin reads it.
+
+    Without its aliases unless asked, which the plugin's lookups have:
+    tests of aliases build their works inline. With them, only their
+    names, which are all the plugin reads of them.
+    """
+    path = WORKS_DIR / file_name(work_id)
+    inc = ["work-rels", "artist-rels", *(["aliases"] if aliases else [])]
+    work = get(f"work/{work_id}", inc)
+    saved = trim(work)
+    if aliases:
+        saved["aliases"] = [{"name": alias["name"]} for alias in work.get("aliases") or ()]
+    save(path, saved)
+    print(f"  work {work['title']}")
+    return WorkInfo.from_json(saved)
+
+
+def look_up(recordings: Iterable[dict], works: dict[str, WorkInfo]) -> None:
+    """Fetch every work the plugin looks up to tag the recordings, into ``works``.
+
+    resolve() says which are missing, as it does for the plugin: the
+    ancestors of the works performed, then the works their parts arrange,
+    then the works performed whole. Each recording is resolved on its own,
+    as in Picard. Bach Nostalghia's "Nun komm der Heiden Heiland, BWV 659"
+    needs all three: Busoni's set it's a part of, the chorale the part
+    arranges, which makes the part the work, and then the part, performed
+    whole.
+    """
+    recordings = list(recordings)
+    while True:
+        missing: set[str] = set()
+        for recording in recordings:
+            resolution = resolve(performances(recording), works)
+            missing |= resolution.unknown | resolution.arranged | resolution.whole
+        if not missing:
+            return
+        for work_id in sorted(missing):
+            works[work_id] = fetch_work(work_id)
 
 
 def recordings_of(work_id: str) -> list[dict]:
@@ -243,45 +309,30 @@ def save_titles(path: Path, work_id: str, recordings: list[dict]) -> None:
 
 
 def main() -> None:
-    works_dir = FIXTURES / "works"
-    works_dir.mkdir(parents=True, exist_ok=True)
+    WORKS_DIR.mkdir(parents=True, exist_ok=True)
+    TITLES_DIR.mkdir(exist_ok=True)
+    works: dict[str, WorkInfo] = {}
+
+    # First, so that a release performing one of these works finds it with
+    # its aliases, as A Liszt Recital does Liszt's sonata, rather than look
+    # it up again without them
+    for work_id in TITLE_WORKS:
+        works[work_id] = fetch_work(work_id, aliases=True)
+        save_titles(TITLES_DIR / file_name(work_id), work_id, recordings_of(work_id))
+        print(f"  titles of {works[work_id].title}")
+
     for name, release_id in RELEASES.items():
         release = trim(get(f"release/{release_id}", RELEASE_INC))
         save(FIXTURES / f"{name}.json", release)
         print(f"release {name}")
+        look_up(
+            (track["recording"] for medium in release["media"] for track in medium["tracks"]),
+            works,
+        )
 
-        pending = {
-            link.id
-            for medium in release["media"]
-            for track in medium["tracks"]
-            for performance in performances(track["recording"])
-            if (link := performance.work.parent())
-        }
-        done: set[str] = set()
-        while pending:
-            work_id = pending.pop()
-            done.add(work_id)
-            work = trim(get(f"work/{work_id}", ["work-rels", "artist-rels"]))
-            save(works_dir / f"{work_id}.json", work)
-            print(f"  work {work['title']}")
-            parent = WorkInfo.from_json(work).parent()
-            if parent and parent.id not in done:
-                pending.add(parent.id)
-
+    print("works")
     for work_id in WORKS:
-        work = trim(get(f"work/{work_id}", ["work-rels", "artist-rels"]))
-        save(works_dir / f"{work_id}.json", work)
-        print(f"work {work['title']}")
-
-    titles_dir = FIXTURES / "titles"
-    titles_dir.mkdir(exist_ok=True)
-    for work_id in TITLE_WORKS:
-        work = get(f"work/{work_id}", ["work-rels", "artist-rels", "aliases"])
-        # Only the aliases' names, which are all the plugin reads of them
-        aliases = [{"name": alias["name"]} for alias in work.get("aliases") or ()]
-        save(works_dir / f"{work_id}.json", {**trim(work), "aliases": aliases})
-        save_titles(titles_dir / f"{work_id}.json", work_id, recordings_of(work_id))
-        print(f"titles of {work['title']}")
+        works[work_id] = fetch_work(work_id)
 
 
 if __name__ == "__main__":
