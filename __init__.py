@@ -34,6 +34,13 @@ except ImportError:
 #: corrections made on MusicBrainz show up when an album is refreshed.
 CACHE_SECONDS = 10 * 60
 
+#: Why a lookup ended without an answer, as WorkStore tells its callbacks:
+#: the user stopped network requests while it was in progress, or the web
+#: service dropped it without calling its handler, which Stop does to the
+#: requests it hasn't started. A failure, a timeout included, is neither.
+STOPPED = "stopped"
+DROPPED = "dropped"
+
 #: How many of its works a lookup has requested and not had answered at a
 #: time. Picard sends one a second, so four keep it busy unless answers take
 #: over three seconds, and an album removed while its lookups are queued
@@ -193,12 +200,12 @@ class WorkStore:
             self._notify(api, work_id, None)
 
     def request(self, work_id, callback):
-        """Look up a work, then call ``callback(work_id, work, stopped)``.
+        """Look up a work, then call ``callback(work_id, work, interrupted)``.
 
-        ``work`` is the WorkInfo, or None if the lookup failed. ``stopped``
-        is true if it failed because the user stopped network requests.
-        Returns False, and won't call ``callback``, if the request couldn't
-        be sent.
+        ``work`` is the WorkInfo, or None if the lookup failed.
+        ``interrupted`` is STOPPED or DROPPED if the lookup ended without an
+        answer, and None otherwise. Returns False, and won't call
+        ``callback``, if the request couldn't be sent.
         """
         if work_id in self._pending:
             self._pending[work_id].append(callback)
@@ -225,12 +232,12 @@ class WorkStore:
 
     def _received(self, api, work_id, response, reply, error):
         work = None
-        stopped = False
+        interrupted = None
         if error == QNetworkReply.NetworkError.OperationCanceledError:
             # Picard only reports cancelled requests to their handlers when
             # the user stops network requests.
             api.logger.info("Lookup of work %s was stopped", work_id)
-            stopped = True
+            interrupted = STOPPED
         elif error:
             api.logger.warning("Could not load work %s: %s", work_id, error)
         else:
@@ -239,7 +246,7 @@ class WorkStore:
                 self._works[work_id] = (self._clock(), response)
             except Exception:
                 api.logger.error("Could not read work %s: %s", work_id, traceback.format_exc())
-        self._notify(api, work_id, work, stopped)
+        self._notify(api, work_id, work, interrupted)
 
     def _reply_finished(self, reply):
         """Fail a lookup whose reply was cancelled without its handler being called.
@@ -303,12 +310,12 @@ class WorkStore:
             return
         for work_id in list(self._pending):
             api.logger.warning("Lookup of work %s got no response", work_id)
-            self._notify(api, work_id, None)
+            self._notify(api, work_id, None, DROPPED)
 
-    def _notify(self, api, work_id, work, stopped=False):
+    def _notify(self, api, work_id, work, interrupted=None):
         for callback in self._pending.pop(work_id, []):
             try:
-                callback(work_id, work, stopped)
+                callback(work_id, work, interrupted)
             except Exception:
                 api.logger.error("%s", traceback.format_exc())
 
@@ -325,10 +332,15 @@ class AncestorLookup:
     performed whole (see _advance). If it had to wait for lookups,
     ``finished()`` is called once the paths are as complete as they can be,
     unless ``abandoned()`` is true by then, or the user stopped network
-    requests.
+    requests while an album was loading.
+
+    ``loaded`` says the recordings have finished loading already, as a
+    standalone recording has. When the user stops network requests, or a
+    lookup is dropped without an answer, its lookups then end, and
+    ``finished()`` is called with the works found.
     """
 
-    def __init__(self, api, store, recordings, finished, abandoned):
+    def __init__(self, api, store, recordings, finished, abandoned, loaded=False):
         self.api = api
         self.store = store
         #: The performances of each recording. Each is resolved on its own,
@@ -336,6 +348,7 @@ class AncestorLookup:
         self.recordings = recordings
         self.finished = finished
         self.abandoned = abandoned
+        self.loaded = loaded
         #: The ancestors received, or found in the cache. Kept here as well,
         #: as the cache can expire them during a long queue of lookups.
         self.works = {}
@@ -401,17 +414,29 @@ class AncestorLookup:
                 continue
             self.queued = sorted(unknown, reverse=True)
 
-    def _received(self, work_id, work, stopped):
+    def _received(self, work_id, work, interrupted):
         if self.done:
             # A lookup still in flight when the climb ended.
             return
-        if stopped or self.abandoned():
-            # Stopped by the user, Picard then aborts the albums still
-            # loading, rather than have them shown as loaded with tags
-            # missing. (Lookups Stop drops before they start are failed by
-            # WorkStore._requests_changed instead.)
+        if self.abandoned():
             self.done = True
             return
+        if interrupted is not None and self.loaded:
+            # Nothing more is requested after Stop, and the recording is
+            # tagged with the works found, which needs no more requests.
+            # Dropped some other way, it's tagged with those too: it has
+            # loaded already, so nothing waits for its lookups.
+            self.done = True
+            self.finished()
+            return
+        if interrupted == STOPPED:
+            # Picard then aborts the albums still loading, rather than have
+            # them shown as loaded with tags missing. Its lookups that
+            # hadn't started are dropped, and the album abandoned by then.
+            self.done = True
+            return
+        # A lookup dropped other than by Stop counts as failed: the album
+        # must go on, or it would never finish loading.
         if work is None:
             self.failed.add(work_id)
         else:
@@ -531,7 +556,7 @@ def _tag_standalone(api, track, metadata, performed, write_tags):
         if segments != tagged:
             _update_standalone_track(track, write_tags, segments, credits)
 
-    lookup = AncestorLookup(api, _store, [performed], finished, abandoned)
+    lookup = AncestorLookup(api, _store, [performed], finished, abandoned, loaded=True)
     lookup.start()
     tagged = resolve(performed, lookup.works).segments
     before = _credits(metadata)

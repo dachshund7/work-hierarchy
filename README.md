@@ -711,7 +711,8 @@ keeping any tags changed in Picard meanwhile. Composers, writers and
 lyricists it inherited from the works known before the lookups are taken back
 first, as the works found may give it others, and its files keep their own
 credits, as they would on an album. If the lookups find nothing new, the track
-is left as it is.
+is left as it is. Picard's Stop button ends its lookups too, and it's tagged
+with the levels they found before it.
 
 ## Development
 

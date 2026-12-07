@@ -92,7 +92,10 @@ no requests left (Stop drops queued requests).
 
 Failures degrade but never block: exceptions in lookups or resolution are
 logged, the levels known so far are used, and the album still loads. Picard's
-Stop button is the exception: albums still loading are left stopped.
+Stop button is the exception: albums still loading are left stopped. A
+standalone recording's lookups end at Stop too, and it's tagged with the
+levels found; an album's go on after a lookup dropped other than by Stop,
+or it would never finish loading (`AncestorLookup._received`).
 
 The plugin relies on some Picard internals: `picard.mbjson._translate_artist_node`
 (guarded, falling back to `main_names`), `album._pending_tasks`,

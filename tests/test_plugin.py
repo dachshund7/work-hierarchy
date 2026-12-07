@@ -745,7 +745,7 @@ def test_stop_answers_each_lookup_in_progress_once(picard_env):
     # manager says the cancelled reply finished.
     web.stop(in_progress=1)
 
-    assert answers == [(AKT_I, None, True)]
+    assert answers == [(AKT_I, None, picard_env.module.STOPPED)]
 
 
 def test_lookup_cancelled_without_an_answer_fails(picard_env, caplog):
@@ -1479,6 +1479,80 @@ def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
     assert t.metadata["work"] == "Die Zauberflöte, K. 620"
     assert t.metadata["movementtotal"] == "31"
     assert t.metadata["comment"] == "Edited in Picard"
+
+
+def test_stopped_standalone_recording_keeps_the_levels_found_while_in_progress(picard_env):
+    web = picard_env.web
+    t, _ = load_standalone(picard_env, zauberfloete_recording())
+    answer(web, AKT_I)
+    assert t.metadata["movementtotal"] == ""
+
+    # Stopped while the opera's lookup is in progress
+    web.stop(in_progress=1)
+
+    assert t.metadata["work"] == "Die Zauberflöte, K. 620"
+    assert t.metadata["movementtotal"] == "31"
+
+
+def test_stopped_standalone_recording_requests_nothing_more(picard_env, caplog):
+    web = picard_env.web
+    # Busoni's "Nun komm' der Heiden Heiland, BV B 27/3": its set is looked
+    # up first, then the chorale it arranges.
+    t, file = load_standalone(picard_env, fixture_recording("bach_nostalghia", 1, 2))
+    tagged = dict(t.metadata.rawitems())
+
+    # Stopped before the set's lookup starts
+    web.stop()
+    web.serve()
+
+    assert web.requested == [BV_B_27]
+    assert dict(t.metadata.rawitems()) == tagged
+    file.copy_metadata.assert_not_called()
+    assert plugin_errors(caplog) == []
+
+
+def test_standalone_recording_goes_on_after_a_lookup_times_out(picard_env):
+    web = picard_env.web
+    load_standalone(picard_env, fixture_recording("bach_nostalghia", 1, 2))
+
+    web.time_out(BV_B_27)
+
+    # A failure, not Stop: the chorale it arranges is looked up next.
+    assert web.requested == [BV_B_27, BWV_659_2]
+
+
+def test_standalone_recording_refreshed_when_stopped_is_left_to_its_refresh(picard_env):
+    web = picard_env.web
+    recording = zauberfloete_recording()
+    t, _ = load_standalone(picard_env, recording)
+    answer(web, AKT_I)
+
+    loaded = dict(t.orig_metadata.rawitems())
+
+    # Refreshed, then stopped while the earlier lookup of the opera is in
+    # progress
+    t.load()
+    web.stop(in_progress=1)
+
+    # Picard shows the refresh as stopped: the earlier lookups don't tag
+    # the track with the act they found.
+    assert "work_hierarchy" not in t.metadata
+    assert dict(t.orig_metadata.rawitems()) == loaded
+
+
+def test_stop_ends_an_album_and_a_standalone_recording_waiting_for_the_same_work(picard_env):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    t, _ = load_standalone(picard_env, zauberfloete_recording())
+    # The act arrives for both, and the recording now waits for the opera
+    # too.
+    answer(web, AKT_I)
+    assert web.requested == [AKT_I, AKT_II, ZAUBERFLOETE]
+
+    web.stop(albums=[album], in_progress=len(web.queue))
+
+    assert album.status == AlbumStatus.ERROR
+    assert t.metadata["movementtotal"] == "31"
 
 
 def test_standalone_recording_refreshed_without_relationships_is_left_alone(picard_env):
