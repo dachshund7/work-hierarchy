@@ -83,18 +83,29 @@ same track, never on other tracks.
 for a work and caches the raw responses for 10 minutes. It keeps the raw JSON,
 not `WorkInfo`, so artists are named afresh under Picard's current
 translation options. It also fails pending lookups when the web service drops
-requests without calling their handlers, so an album never waits forever.
+requests without calling their handlers, so an album never waits forever:
+`_reply_finished` watches Picard's network manager for a reply cancelled
+without its handler being called (a transfer timeout on Qt 6.9 and
+earlier), taking only one with the plugin's own query (`WORK_INC`) for its
+own, and `_requests_changed` fails whatever is pending once Picard has
+no requests left (Stop drops queued requests).
 
 Failures degrade but never block: exceptions in lookups or resolution are
 logged, the levels known so far are used, and the album still loads. Picard's
 Stop button is the exception: albums still loading are left stopped.
 
 The plugin relies on some Picard internals: `picard.mbjson._translate_artist_node`
-(guarded, falling back to `main_names`), `album._pending_tasks` and
-`album._finalize_loading`. It calls `album.add_task` rather than
+(guarded, falling back to `main_names`), `album._pending_tasks`,
+`album._finalize_loading`, `web_service.manager` (guarded: without it,
+cancelled lookups are only noticed once Picard is idle) and `tagger.stopping`
+(read as false if missing). It calls `album.add_task` rather than
 `api.add_album_task` on purpose. The latter gives blocking tasks a 30 second
 timeout, which rate-limited lookups for a box set can exceed. When the pinned
-`picard` version changes, `tests/test_plugin.py` is what catches breakage.
+`picard` version changes, `tests/test_plugin.py` is what catches breakage,
+except where the fakes stand in for Picard. Check those in Picard's source:
+that `WebService.__init__` connects `manager.finished` to `_process_reply`,
+the order in which `MainWindow.stop_network_requests` stops, and that
+`Tagger.exit` sets `stopping` before the web service stops.
 
 ## Tests
 
@@ -126,6 +137,8 @@ timeout, which rate-limited lookups for a box set can exceed. When the pinned
   application object and the web service are faked. Lookups queue on
   `FakeWebService` until a test calls `picard_env.web.serve()` (optionally
   with `fail=`), which answers them from `tests/fixtures/works/<id>.json`.
+  `web.stop()` does what Picard's Stop does, in its order, and
+  `web.time_out(work_id)` times a lookup out as Qt 6.9 and earlier do.
   Load an album with `start_album_load(load_fixture("zauberfloete"))`.
 - `tests/test_install.py`: commits the working tree (tracked, plus untracked
   files that aren't ignored) to a fresh repository and installs it through

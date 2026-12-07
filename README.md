@@ -698,11 +698,11 @@ keeps up to four lookups in Picard's queue at a time, so one removed while
 loading leaves no more than four behind. Picard waits for the lookups before
 creating the album's tracks, so each track is tagged once, with the complete
 hierarchy, before other plugins' track processors and the tagger scripts
-run. If a lookup fails,
-the affected tracks are tagged with the levels that are known, and the album
-still loads. Picard's Stop button stops the lookups too, and the albums still
-loading are shown as stopped, as with Picard's own requests, rather than as
-loaded with the hierarchy incomplete.
+run. If a lookup fails, or times out, the affected tracks are tagged with
+the levels that are known, and the album still loads. Picard's Stop button
+stops the lookups too, and the albums still loading are shown as stopped, as
+with Picard's own requests, rather than as loaded with the hierarchy
+incomplete.
 
 For standalone recordings ("non-album tracks"), Picard finishes loading before
 the lookups return. Once they arrive, the plugin tags the track, runs the

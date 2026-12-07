@@ -18,8 +18,15 @@ from picard.extension_points import set_plugin_uuid, unset_plugin_uuid
 from picard.i18n import setup_gettext
 from picard.plugin3.api import PluginApi
 from picard.tagger import Tagger
+from picard.webservice import WSRequest
 from PyQt6 import QtCore, QtNetwork
-from support import installed_plugin, load_work
+from support import CANCELLED, finished_reply, installed_plugin, load_work
+
+
+class FakeNetworkManager(QtCore.QObject):
+    """The signal of Picard's QNetworkAccessManager that every reply ends with."""
+
+    finished = QtCore.pyqtSignal(object)
 
 
 class FakeWebService(QtCore.QObject):
@@ -29,15 +36,20 @@ class FakeWebService(QtCore.QObject):
 
     def __init__(self) -> None:
         super().__init__()
+        self.manager = FakeNetworkManager(self)
         self.queue: list[tuple[str, Callable]] = []
         self.requested: list[str] = []
         self.calls: list[dict] = []
+        # Work ID -> the URL of its last request, built as Picard builds it,
+        # so the replies the network manager reports have its real query
+        self.urls: dict[str, QtCore.QUrl] = {}
 
     def get_url(self, url, handler, **kwargs):
         entity, work_id = url.path().split("/")[-2:]
         assert entity == "work"
         self.calls.append(kwargs)
         self.requested.append(work_id)
+        self.urls[work_id] = WSRequest(method="GET", url=url, handler=handler, **kwargs).url()
         self.queue.append((work_id, handler))
         return MagicMock()
 
@@ -61,6 +73,37 @@ class FakeWebService(QtCore.QObject):
             if edit is not None:
                 edit(work)
             handler(work, MagicMock(), None)
+
+    def time_out(self, work_id: str) -> None:
+        """Time out a queued lookup as Qt 6.9 and earlier do.
+
+        They cancel the reply, and Picard drops it without calling its
+        handler, so only the network manager says it finished.
+        """
+        [index] = [index for index, (queued, _) in enumerate(self.queue) if queued == work_id]
+        del self.queue[index]
+        self.manager.finished.emit(finished_reply(self.urls[work_id]))
+
+    def stop(self, albums=(), in_progress: int = 0) -> None:
+        """Do what Picard's Stop does, in its order.
+
+        The first ``in_progress`` queued lookups have started: their replies
+        are cancelled, and their handlers called with the cancellation
+        before the network manager says they finished. The rest are
+        dropped. Then ``albums`` still loading are aborted, and pending
+        requests are reported changed.
+        """
+        started = self.queue[:in_progress]
+        del self.queue[:in_progress]
+        for work_id, handler in started:
+            reply = finished_reply(self.urls[work_id])
+            handler(b"", reply, CANCELLED)
+            self.manager.finished.emit(reply)
+        self.queue.clear()
+        for album in albums:
+            if not album.loaded:
+                album.abort_loading("Stopped by user")
+        self.pending_requests_changed.emit()
 
     @property
     def num_pending_web_requests(self) -> int:

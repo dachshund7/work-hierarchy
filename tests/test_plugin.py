@@ -16,7 +16,14 @@ from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
 from picard.util.imagelist import ImageList
 from PyQt6 import QtNetwork
-from support import load_fixture, load_work, start_album_load, without_credits
+from support import (
+    finished_reply,
+    load_fixture,
+    load_work,
+    request_url,
+    start_album_load,
+    without_credits,
+)
 from support import recording as fixture_recording
 
 BWV_831 = "13c7fae5-83ee-4a34-be2f-efbf7a0e6639"
@@ -509,12 +516,8 @@ def test_tagger_scripts_see_the_new_tags(picard_env):
 def test_stopped_lookups_do_not_block_later_albums(picard_env, caplog):
     web = picard_env.web
     first = start_album_load(load_fixture("zauberfloete"))
-    # What Picard's Stop does: queued requests are dropped without calling
-    # their handlers, loading albums are aborted, then the web service's
-    # pending requests are reported changed.
-    web.queue.clear()
-    first.abort_loading("Stopped by user")
-    web.pending_requests_changed.emit()
+    # Stopped before the lookups start
+    web.stop(albums=[first])
     web.requested.clear()
 
     second = start_album_load(load_fixture("zauberfloete"))
@@ -634,10 +637,8 @@ def test_stopped_album_requests_nothing_more(picard_env, caplog, monkeypatch):
     web = picard_env.web
     monkeypatch.setattr(picard_env.module, "WINDOW", 1)
     album = start_album_load(load_fixture("zauberfloete"))
-    # What Picard's Stop does with a request that hasn't started.
-    web.queue.clear()
-    album.abort_loading("Stopped by user")
-    web.pending_requests_changed.emit()
+    # Stopped before the lookup starts
+    web.stop(albums=[album])
     web.serve()
 
     assert web.requested == [AKT_I]
@@ -729,19 +730,137 @@ def test_error_while_requesting_the_next_works_still_loads_the_album(
 def test_stop_aborts_albums_with_lookups_in_progress(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
-    # What Picard's Stop does: the handlers of requests in progress are
-    # called with a cancellation error, queued requests are dropped, albums
-    # still loading are aborted, and pending requests are reported changed.
-    in_progress, web.queue = web.queue, []
-    for _, handler in in_progress:
-        handler(b"", MagicMock(), QtNetwork.QNetworkReply.NetworkError.OperationCanceledError)
-    if not album.loaded:
-        album.abort_loading("Stopped by user")
-    web.pending_requests_changed.emit()
+    web.stop(albums=[album], in_progress=len(web.queue))
 
     # Shown as stopped, not as loaded with the hierarchy tags incomplete.
     assert album.status == AlbumStatus.ERROR
     assert plugin_errors(caplog) == []
+
+
+def test_stop_answers_each_lookup_in_progress_once(picard_env):
+    web, store = picard_env.web, picard_env.module._store
+    answers = []
+    store.request(AKT_I, lambda *args: answers.append(args))
+    # Picard calls the handler with the cancellation, then the network
+    # manager says the cancelled reply finished.
+    web.stop(in_progress=1)
+
+    assert answers == [(AKT_I, None, True)]
+
+
+def test_lookup_cancelled_without_an_answer_fails(picard_env, caplog):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    # Act I's transfer times out, on Qt 6.9 or earlier, while the other
+    # lookups are still queued: Picard isn't idle, so only the network
+    # manager says it ended.
+    web.time_out(AKT_I)
+    web.serve()
+
+    assert album.loaded
+    t = track(album, 1, 2)
+    assert (t.metadata["work"], t.metadata["movementtotal"]) == (
+        "Die Zauberflöte, K. 620: Akt I",
+        "",
+    )
+    assert any("cancelled without an answer" in record.getMessage() for record in caplog.records)
+    assert plugin_errors(caplog) == []
+
+
+def test_lookup_cancelled_without_an_answer_fails_for_every_album(picard_env):
+    web = picard_env.web
+    albums = [start_album_load(load_fixture("zauberfloete")) for _ in range(2)]
+    web.time_out(AKT_I)
+    web.serve()
+
+    assert web.requested == [AKT_I, AKT_II, ZAUBERFLOETE]
+    for album in albums:
+        assert album.loaded
+        assert track(album, 1, 2).metadata["movementtotal"] == ""
+
+
+def test_lookup_being_retried_is_not_failed(picard_env):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    # MusicBrainz is busy, so Picard queues Act I's request again.
+    unavailable = QtNetwork.QNetworkReply.NetworkError.ServiceUnavailableError
+    web.manager.finished.emit(finished_reply(f"/ws/2/work/{AKT_I}", unavailable))
+    web.serve()
+
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+
+
+def test_cancelled_release_request_is_left_alone(picard_env, caplog):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    # Picard cancels the release request of an album removed while loading.
+    web.manager.finished.emit(finished_reply("/ws/2/release/" + album.id))
+    web.serve()
+
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+    assert plugin_errors(caplog) == []
+
+
+def test_another_plugins_cancelled_lookup_of_the_work_is_left_alone(picard_env, caplog):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    requested = list(web.requested)
+    # Another plugin's lookup of Act I, asking for other includes, is
+    # cancelled while the plugin's own is still queued.
+    url = request_url(f"/work/{AKT_I}", unencoded_queryargs={"inc": "work-rels"})
+    web.manager.finished.emit(finished_reply(url))
+
+    # Still waiting for its own, so nothing more is requested.
+    assert web.requested == requested
+    assert not album.loaded
+    web.serve()
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+    assert plugin_errors(caplog) == []
+
+
+def test_lookups_cancelled_as_picard_exits_are_left_alone(picard_env, caplog):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    # Picard cancels every reply as it exits, without calling its handler.
+    picard_env.tagger.stopping = True
+    web.manager.finished.emit(finished_reply(f"/ws/2/work/{AKT_I}"))
+
+    # Still waiting for it, so nothing more is requested.
+    assert not album.loaded
+    web.serve()
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+    assert plugin_errors(caplog) == []
+
+
+def test_disabling_the_plugin_finishes_loading_albums_without_the_network_manager(
+    picard_env, monkeypatch
+):
+    web, module = picard_env.web, picard_env.module
+    # As in a Picard whose web service no longer has it
+    module._store.unwatch()
+    monkeypatch.delattr(web, "manager")
+    module._store.watch(picard_env.api)
+    album = start_album_load(load_fixture("zauberfloete"))
+
+    module.disable()
+
+    assert album.loaded
+    assert not album.has_critical_tasks()
+
+
+def test_disabling_the_plugin_finishes_loading_albums_if_picard_keeps_the_slots(
+    picard_env, monkeypatch, caplog
+):
+    web = picard_env.web
+    album = start_album_load(load_fixture("zauberfloete"))
+    # A network manager the plugin never watched, so it can't let go of it
+    monkeypatch.setattr(web, "manager", type(web.manager)())
+
+    picard_env.module.disable()
+
+    assert album.loaded
+    assert not album.has_critical_tasks()
+    assert any("Could not stop watching" in record.getMessage() for record in caplog.records)
 
 
 def test_removed_album_that_is_gone(picard_env, caplog):
@@ -1110,13 +1229,7 @@ def test_stopped_standalone_recording_is_left_alone(picard_env):
     t, file = load_standalone(picard_env, recording)
     t.metadata["comment"] = "Edited in Picard"
 
-    # What Picard's Stop does: the handlers of requests in progress are
-    # called with a cancellation error, then pending requests are reported
-    # changed.
-    in_progress, web.queue = web.queue, []
-    for _, handler in in_progress:
-        handler(b"", MagicMock(), QtNetwork.QNetworkReply.NetworkError.OperationCanceledError)
-    web.pending_requests_changed.emit()
+    web.stop(in_progress=len(web.queue))
 
     assert t.metadata["comment"] == "Edited in Picard"
     file.copy_metadata.assert_not_called()
@@ -1358,10 +1471,9 @@ def test_stopped_standalone_recording_keeps_the_levels_found(picard_env):
     assert [work_id for work_id, _ in web.queue] == [ZAUBERFLOETE]
     t.metadata["comment"] = "Edited in Picard"
 
-    # What Picard's Stop does with a request that hasn't started: it's
-    # dropped without calling its handler.
-    web.queue.clear()
-    web.pending_requests_changed.emit()
+    # Stopped before the opera's lookup starts: it's dropped without its
+    # handler being called.
+    web.stop()
 
     # The opera is known from the act's own relationships.
     assert t.metadata["work"] == "Die Zauberflöte, K. 620"

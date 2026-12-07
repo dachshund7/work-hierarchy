@@ -11,6 +11,7 @@ from picard.metadata import Metadata
 from picard.plugin3.api import PluginApi
 from picard.track import NonAlbumTrack
 from picard.util.textencoding import asciipunct
+from PyQt6.QtCore import QUrl, QUrlQuery
 from PyQt6.QtNetwork import QNetworkReply
 
 from .hierarchy import (
@@ -39,6 +40,11 @@ CACHE_SECONDS = 10 * 60
 #: leaves no more than four behind it, not the hundreds a box set of songs
 #: requests at once.
 WINDOW = 4
+
+#: What a work's lookup includes: the aliases of the work only, as those of
+#: its composers don't come with them. A cancelled reply asking for other
+#: includes is another plugin's (see WorkStore._reply_finished).
+WORK_INC = "artist-rels+work-rels+aliases"
 
 
 def picard_names(artist):
@@ -92,6 +98,8 @@ class WorkStore:
         self._works = {}  # work ID -> (time fetched, response)
         self._pending = {}  # work ID -> callbacks waiting for it
         self._api = None
+        # Whether _reply_finished is connected to Picard's network manager
+        self._watching_replies = False
         # Whether name_artist has logged a failure: once is enough, as it
         # then fails for every artist
         self._naming_failure_logged = False
@@ -142,21 +150,45 @@ class WorkStore:
         }
 
     def watch(self, api):
-        """Start looking up works, and noticing lookups the web service drops."""
+        """Start looking up works, and noticing lookups the web service drops.
+
+        Noticing cancelled ones at once relies on Picard's network manager,
+        which is internal: without it they're noticed later, by
+        _requests_changed.
+        """
         self._api = api
-        api.web_service.pending_requests_changed.connect(self._requests_changed)
+        web_service = api.web_service
+        web_service.pending_requests_changed.connect(self._requests_changed)
+        try:
+            web_service.manager.finished.connect(self._reply_finished)
+            self._watching_replies = True
+        except Exception:
+            api.logger.warning(
+                "Lookups cancelled without an answer will be noticed late: %s",
+                traceback.format_exc(),
+            )
 
     def unwatch(self):
         """Stop, failing the lookups still pending.
 
         Nothing would notice them dropped any more, so albums waiting for
-        them could wait forever.
+        them could wait forever: they're failed even if Picard won't let go
+        of the slots, which then do nothing, as the store has no API.
         """
         api = self._api
         if api is None:
             return
-        api.web_service.pending_requests_changed.disconnect(self._requests_changed)
         self._api = None
+        watching_replies, self._watching_replies = self._watching_replies, False
+        try:
+            web_service = api.web_service
+            web_service.pending_requests_changed.disconnect(self._requests_changed)
+            if watching_replies:
+                web_service.manager.finished.disconnect(self._reply_finished)
+        except Exception:
+            api.logger.warning(
+                "Could not stop watching Picard's requests: %s", traceback.format_exc()
+            )
         for work_id in list(self._pending):
             self._notify(api, work_id, None)
 
@@ -180,9 +212,7 @@ class WorkStore:
             api.mb_api.get(
                 f"/work/{work_id}",
                 partial(self._received, api, work_id),
-                # The aliases of the work only: those of its composers don't
-                # come with them
-                unencoded_queryargs={"inc": "artist-rels+work-rels+aliases"},
+                unencoded_queryargs={"inc": WORK_INC},
                 priority=True,
                 important=False,
             )
@@ -211,16 +241,62 @@ class WorkStore:
                 api.logger.error("Could not read work %s: %s", work_id, traceback.format_exc())
         self._notify(api, work_id, work, stopped)
 
+    def _reply_finished(self, reply):
+        """Fail a lookup whose reply was cancelled without its handler being called.
+
+        Qt 6.9 and earlier cancel a reply when its transfer times out (30
+        seconds without data, by default), and Picard drops cancelled
+        replies without calling their handlers, unless the user stopped
+        network requests. Picard's own slot runs first, so a lookup still
+        pending here got no answer, and would otherwise wait until Picard's
+        whole queue is idle (see _requests_changed), behind every other
+        album's requests. Qt 6.10 and later report a TimeoutError, which
+        reaches the handler. Picard cancels every reply as it exits, too:
+        those are left alone, so nothing is requested or finished during
+        shutdown.
+
+        Only a reply asking for the work with the store's includes is taken
+        for its own: another plugin's lookup of the same work, cancelled,
+        leaves the store's waiting for its answer. Picard keeps which
+        request a reply was for to itself, so one identical to the store's
+        can't be told apart.
+
+        Every reply Picard gets comes here, so it returns at once unless the
+        reply was cancelled. It never raises, as Picard ends on an exception
+        in a slot.
+        """
+        api = self._api
+        if api is None:
+            return
+        try:
+            if reply.error() != QNetworkReply.NetworkError.OperationCanceledError:
+                return
+            if getattr(api.tagger, "stopping", False):
+                return
+            url = reply.request().url()
+            entity, _, work_id = url.path().rpartition("/")
+            if not entity.endswith("/work") or work_id not in self._pending:
+                return
+            # Picard sends the includes percent-encoded ("%2B" for "+").
+            inc = QUrlQuery(url).queryItemValue("inc", QUrl.ComponentFormattingOption.FullyDecoded)
+            if inc != WORK_INC:
+                return
+            api.logger.warning("Lookup of work %s was cancelled without an answer", work_id)
+            self._notify(api, work_id, None)
+        except Exception:
+            api.logger.error("%s", traceback.format_exc())
+
     def _requests_changed(self):
         """Fail lookups the web service no longer has.
 
-        Picard drops some requests without calling their handlers: queued
-        requests when the user stops network requests, and cancelled ones
-        (a transfer timeout, say) at other times. Without this, the lookups
-        would stay pending, and every later album needing those works would
-        wait for them forever. A lookup counts as a pending request until
-        its handler is called, so if the web service has none while lookups
-        are pending, they were dropped.
+        Picard drops queued requests without calling their handlers when the
+        user stops network requests. Without this, the lookups would stay
+        pending, and every later album needing those works would wait for
+        them forever. A lookup counts as a pending request until its handler
+        is called, so if the web service has none while lookups are pending,
+        they were dropped. That also catches any other drop, late: a
+        transfer timeout on Qt 6.9 and earlier, which Picard drops too, if
+        _reply_finished can't watch for it.
         """
         api = self._api
         if api is None or not self._pending or api.web_service.num_pending_web_requests:

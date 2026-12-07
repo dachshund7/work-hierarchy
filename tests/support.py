@@ -6,11 +6,14 @@ own, so importing from "conftest" would be ambiguous.
 
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from picard.album_requests import TaskType
 from picard.plugin3.manager.install import get_plugin_directory_name
 from picard.plugin3.manifest import PluginManifest
 from picard.plugin3.plugin import Plugin
+from picard.webservice import WSRequest
+from PyQt6 import QtCore, QtNetwork
 
 from hierarchy import WorkInfo, apply_tags, resolve
 
@@ -33,6 +36,26 @@ def recording(release: str, disc: int, number: int) -> dict:
 
 def load_work(work_id: str) -> dict:
     return json.loads((WORKS / f"{work_id}.json").read_text(encoding="utf-8"))
+
+
+CANCELLED = QtNetwork.QNetworkReply.NetworkError.OperationCanceledError
+
+
+def request_url(path: str, **kwargs) -> QtCore.QUrl:
+    """The URL Picard requests for a path on MusicBrainz, query and all."""
+    url = QtCore.QUrl(f"https://musicbrainz.org/ws/2{path}")
+    return WSRequest(method="GET", url=url, handler=print, **kwargs).url()
+
+
+def finished_reply(url: QtCore.QUrl | str, error=CANCELLED) -> MagicMock:
+    """A reply to a request for ``url``, or for a path on MusicBrainz, as Picard's network
+    manager reports it finished."""
+    if isinstance(url, str):
+        url = QtCore.QUrl(f"https://musicbrainz.org{url}")
+    reply = MagicMock()
+    reply.error.return_value = error
+    reply.request.return_value.url.return_value = url
+    return reply
 
 
 #: Every fixture work, as its lookup gives it.
