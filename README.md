@@ -336,17 +336,22 @@ The rules:
   numeral>. <Movement>", as the Work & Movement plugin does, for `work`,
   `movement` and `movementnumber`. A dash at the end, which marks a
   movement that runs on into the next track, is left out: "Symphony no. 5
-  in C minor, op. 67: III. Allegro –" gets the `movement` "Allegro". A
-  track with only part of such a movement, whose title names the part, is
-  named as it would be if MusicBrainz linked the movement to its work:
-  "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude: Coda" gets
-  the `movement` "Prélude: Coda" and the `movementnumber` 1, and its `work`
-  is still the suite, as for the suite's other movements. So does a title
-  with only the movement's words: "Symphony no. 4 in B-flat major, op. 60:
-  I. Adagio", part of "…: I. Adagio – Allegro vivace", gets the `movement`
-  "Adagio". `work_hierarchy` still only describes the works MusicBrainz
-  links, so its `excerpt` is `null` there, as the title names no section of
-  the movement taken as a work of its own.
+  in C minor, op. 67: III. Allegro –" gets the `movement` "Allegro".
+  Several such movements of one work in a track are named in the order of
+  their numerals, and so are their segments in `work_hierarchy`, as
+  MusicBrainz gives the works in no particular order: a track of "Ouvertüre nach
+  französischer Art h-Moll, BWV 831: IX. Bourree II" and "…: VIII. Bourree
+  I" gets the `movement` "Bourree I / Bourree II" and the `movementnumber`
+  8. A track with only part of such a movement, whose title names the
+  part, is named as it would be if MusicBrainz linked the movement to its
+  work: "Suite for Cello Solo no. 1 in G major, BWV 1007: I. Prélude:
+  Coda" gets the `movement` "Prélude: Coda" and the `movementnumber` 1,
+  and its `work` is still the suite, as for the suite's other movements.
+  So does a title with only the movement's words: "Symphony no. 4 in
+  B-flat major, op. 60: I. Adagio", part of "…: I. Adagio – Allegro
+  vivace", gets the `movement` "Adagio". `work_hierarchy` still only
+  describes the works MusicBrainz links, so its `excerpt` is `null` there,
+  as the title names no section of the movement taken as a work of its own.
 - Otherwise, if the recording has no work relationships, the movement tags
   and `work_hierarchy` are deleted so stale values don't linger in files.
 - When a performed work credits no one for its music on MusicBrainz, no

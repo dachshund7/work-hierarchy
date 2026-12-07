@@ -2816,6 +2816,35 @@ def test_unlinked_movements_of_the_same_work_are_joined():
     assert title_tags(segments.segments, None) is None
 
 
+def test_unlinked_movements_are_in_the_order_of_their_numbers():
+    # As the web service gives the works of a track of BWV 831, the second first
+    bourree_2 = work("b2", "Ouvertüre nach französischer Art h-Moll, BWV 831: IX. Bourree II")
+    bourree_1 = work("b1", "Ouvertüre nach französischer Art h-Moll, BWV 831: VIII. Bourree I")
+    metadata = FakeMetadata()
+
+    tag(metadata, performed(bourree_2, bourree_1), {})
+
+    assert metadata["movement"] == "Bourree I / Bourree II"
+    assert metadata["movementnumber"] == "8"
+    segments = json.loads(metadata[JSON_TAG])["segments"]
+    assert [segment["path"][-1]["title"] for segment in segments] == [
+        bourree_1.title,
+        bourree_2.title,
+    ]
+
+
+def test_unlinked_movements_of_different_works_keep_their_order():
+    # Their numbers are each of another work's movements
+    sarabande = work("s", "Suite: V. Sarabande")
+    air = work("a", "Partita: I. Air")
+    metadata = FakeMetadata()
+
+    tag(metadata, performed(sarabande, air), {})
+
+    segments = json.loads(metadata[JSON_TAG])["segments"]
+    assert [segment["path"][-1]["title"] for segment in segments] == [sarabande.title, air.title]
+
+
 @pytest.mark.parametrize(
     "title",
     [

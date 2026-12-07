@@ -879,11 +879,14 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
     gives the movement "Prélude: Coda", number 1, and "Symphony no. 4 in
     B-flat major, op. 60: I. Adagio", part of "…: I. Adagio – Allegro
     vivace", gives "Adagio".
+
+    Several movements are named in the order of their numbers, the first
+    one's being the movementnumber (see _in_title_order).
     """
     if segments:
-        if any(len(segment.path) > 1 or segment.performed.collections for segment in segments):
+        if not _unlinked(segments):
             return None
-        titles = [segment.performed.title for segment in segments]
+        titles = [segment.performed.title for segment in _in_title_order(segments)]
     elif recording_title:
         titles = [recording_title]
     else:
@@ -893,15 +896,14 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
     works = set()
     number = None
     for title in titles:
-        match = _TITLE_MOVEMENT_RE.match(_without_continuation(title.strip()))
-        value = _numeral_value(match.group("num")) if match else None
-        if match is None or value is None:
+        read = _title_movement(title)
+        if read is None:
             return None
-        works.add(match.group("work"))
+        works.add(read[0])
         if number is None:
-            number = value
-        if match.group("movement") not in movements:
-            movements.append(match.group("movement"))
+            number = read[1]
+        if read[2] not in movements:
+            movements.append(read[2])
     if len(works) != 1:
         return None
     work = works.pop()
@@ -918,6 +920,44 @@ def title_tags(segments: Sequence[Segment], recording_title: str | None) -> Stan
         movement=movement,
         movementnumber=number,
     )
+
+
+def _unlinked(segments: Sequence[Segment]) -> bool:
+    """Whether the performed works have no parent and aren't in a collection (see title_tags)."""
+    return not any(len(segment.path) > 1 or segment.performed.collections for segment in segments)
+
+
+def _title_movement(title: str) -> tuple[str, int, str] | None:
+    """A title read as "<Work>: <Roman numeral>. <Movement>": the work, number and movement."""
+    match = _TITLE_MOVEMENT_RE.match(_without_continuation(title.strip()))
+    value = _numeral_value(match.group("num")) if match else None
+    if match is None or value is None:
+        return None
+    return match.group("work"), value, match.group("movement")
+
+
+def _in_title_order(segments: Sequence[Segment]) -> list[Segment]:
+    """Movements linked to works of their own, in the order of the numbers in their titles.
+
+    MusicBrainz gives the works a recording performs in no particular
+    order: a track of "Ouvertüre nach französischer Art h-Moll, BWV 831:
+    VIII. Bourree I" and "…: IX. Bourree II" has the second first. resolve
+    orders the parts of a work by their positions, as those are, but
+    movements linked to works of their own, which title_tags reads, have
+    none but in their titles. Other segments are left in their order, as
+    are movements of different works, whose numbers don't order them.
+    """
+    if len(segments) < 2 or not _unlinked(segments):
+        return list(segments)
+    numbered = []
+    for segment in segments:
+        read = _title_movement(segment.performed.title)
+        if read is None:
+            return list(segments)
+        numbered.append((read, segment))
+    if len({read[0] for read, _ in numbered}) != 1:
+        return list(segments)
+    return [segment for _, segment in sorted(numbered, key=lambda item: item[0][1])]
 
 
 def to_json(segments: Sequence[Segment]) -> str:
@@ -1179,8 +1219,10 @@ def apply_tags(
     Composers, writers and lyricists are added as apply_composer_tags,
     apply_writer_tags and apply_lyricist_tags describe, ``performed`` being
     the recording's performances that ``segments`` were resolved from.
+    Movements read from titles are given in the order of their numbers
+    there too (see _in_title_order).
     """
-    segments = with_excerpts(segments, recording_title)
+    segments = _in_title_order(with_excerpts(segments, recording_title))
     from_titles = title_tags(segments, recording_title)
     if segments:
         _write_standard_tags(metadata, from_titles or standard_tags(segments))
