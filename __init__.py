@@ -33,6 +33,13 @@ except ImportError:
 #: corrections made on MusicBrainz show up when an album is refreshed.
 CACHE_SECONDS = 10 * 60
 
+#: How many of its works a lookup has requested and not had answered at a
+#: time. Picard sends one a second, so four keep it busy unless answers take
+#: over three seconds, and an album removed while its lookups are queued
+#: leaves no more than four behind it, not the hundreds a box set of songs
+#: requests at once.
+WINDOW = 4
+
 
 def picard_names(artist):
     """An artist's name and sort name as Picard tags the artists of works it finds itself.
@@ -257,7 +264,11 @@ class AncestorLookup:
         #: as the cache can expire them during a long queue of lookups.
         self.works = {}
         self.failed = set()
+        #: The works requested and not yet answered, WINDOW at most.
         self.waiting = set()
+        #: The rest of the round's works, to request as answers come, last
+        #: first.
+        self.queued = []
         self.done = False
 
     def start(self):
@@ -281,8 +292,27 @@ class AncestorLookup:
         ancestors, for the aliases and keys the release doesn't give. The
         aliases also say which words of a track's title are the work's
         rather than a section's.
+
+        It goes in rounds: resolve() says which works are missing, and only
+        once all of them have answered is it asked again. A round's works
+        are requested WINDOW at a time, each answer bringing the next, and
+        each is first sought in the cache, which another album's lookups
+        may have filled meanwhile. A lookup that isn't done always waits for
+        a work the store will answer: nothing else would advance it, and its
+        album would never finish loading.
         """
         while True:
+            while self.queued and len(self.waiting) < WINDOW:
+                work_id = self.queued.pop()
+                found = self.store.works((work_id,))
+                if found:
+                    self.works.update(found)
+                elif self.store.request(work_id, self._received):
+                    self.waiting.add(work_id)
+                else:
+                    self.failed.add(work_id)
+            if self.waiting:
+                return False
             resolutions = [
                 resolve(performed, self.works, self.failed) for performed in self.recordings
             ]
@@ -293,13 +323,7 @@ class AncestorLookup:
             if found:
                 self.works.update(found)
                 continue
-            for work_id in sorted(unknown):
-                if self.store.request(work_id, self._received):
-                    self.waiting.add(work_id)
-                else:
-                    self.failed.add(work_id)
-            if self.waiting:
-                return False
+            self.queued = sorted(unknown, reverse=True)
 
     def _received(self, work_id, work, stopped):
         if self.done:
@@ -317,7 +341,9 @@ class AncestorLookup:
         else:
             self.works[work_id] = work
         self.waiting.discard(work_id)
-        if not self.waiting and self._advance_safely():
+        # Requesting the next works can fail too, which must still end the
+        # lookup.
+        if self._advance_safely():
             self.finished()
 
 

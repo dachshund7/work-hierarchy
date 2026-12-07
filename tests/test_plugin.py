@@ -563,6 +563,169 @@ def test_removed_album_is_not_finished(picard_env, caplog):
     assert plugin_errors(caplog) == []
 
 
+def answer(web, work_id):
+    """Answer one queued lookup, leaving the others queued."""
+    [(index, handler)] = [
+        (index, handler) for index, (queued, handler) in enumerate(web.queue) if queued == work_id
+    ]
+    del web.queue[index]
+    handler(load_work(work_id), MagicMock(), None)
+
+
+def test_lookups_are_requested_a_few_at_a_time(picard_env, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    album = start_album_load(load_fixture("zauberfloete"))
+
+    # The opera and its two acts, one at a time, each answer bringing the
+    # next
+    for work_id in (AKT_I, AKT_II, ZAUBERFLOETE):
+        assert [queued for queued, _ in web.queue] == [work_id]
+        answer(web, work_id)
+
+    assert album.loaded
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+
+
+def test_each_answer_brings_the_next_lookup(picard_env, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 2)
+    start_album_load(load_fixture("zauberfloete"))
+    assert [queued for queued, _ in web.queue] == [AKT_I, AKT_II]
+
+    answer(web, AKT_I)
+
+    # The opera is requested without waiting for Act II.
+    assert [queued for queued, _ in web.queue] == [AKT_II, ZAUBERFLOETE]
+
+
+@pytest.mark.parametrize("window", [1, 2])
+def test_lookups_find_the_same_works_a_few_at_a_time(picard_env, monkeypatch, window):
+    # The Liszt recital's first round has four works.
+    web, module = picard_env.web, picard_env.module
+
+    def load():
+        module._store._works.clear()
+        web.requested.clear()
+        album = start_album_load(load_fixture("liszt_recital"))
+        web.serve()
+        assert album.loaded
+        return sorted(web.requested), [dict(t.metadata.rawitems()) for t in album.tracks]
+
+    expected = load()
+    monkeypatch.setattr(module, "WINDOW", window)
+    assert load() == expected
+
+
+def test_removed_album_leaves_only_its_window_of_lookups(picard_env, caplog, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    album = start_album_load(zauberfloete_by_acts())
+    album.cancel_tasks()
+    web.serve()
+
+    assert not album.loaded
+    # Act II was still to be requested, and isn't.
+    assert web.requested == [AKT_I]
+    assert plugin_errors(caplog) == []
+
+
+def test_stopped_album_requests_nothing_more(picard_env, caplog, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    album = start_album_load(load_fixture("zauberfloete"))
+    # What Picard's Stop does with a request that hasn't started.
+    web.queue.clear()
+    album.abort_loading("Stopped by user")
+    web.pending_requests_changed.emit()
+    web.serve()
+
+    assert web.requested == [AKT_I]
+    assert plugin_errors(caplog) == []
+
+
+def test_album_whose_lookup_got_no_response_requests_the_next(picard_env, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    album = start_album_load(load_fixture("zauberfloete"))
+    # Dropped without its handler being called, though the album wasn't
+    # stopped
+    web.queue.clear()
+    web.pending_requests_changed.emit()
+
+    assert web.requested == [AKT_I, AKT_II]
+    web.serve()
+    assert album.loaded
+    assert track(album, 1, 2).metadata["movementtotal"] == ""
+    assert track(album, 2, 1).metadata["work"] == "Die Zauberflöte, K. 620"
+
+
+def test_works_looked_up_meanwhile_are_taken_from_the_cache(picard_env, monkeypatch):
+    web, module = picard_env.web, picard_env.module
+    monkeypatch.setattr(module, "WINDOW", 1)
+    album = start_album_load(load_fixture("zauberfloete"))
+    answer(web, AKT_I)
+    # Another album looks up the opera while Act II's lookup is waiting.
+    module._store.request(ZAUBERFLOETE, lambda *args: None)
+    answer(web, ZAUBERFLOETE)
+    answer(web, AKT_II)
+
+    # The opera, last of the album's works, isn't requested again, and
+    # nothing is left to wait for.
+    assert web.requested == [AKT_I, AKT_II, ZAUBERFLOETE]
+    assert album.loaded
+    assert track(album, 2, 1).metadata["work"] == "Die Zauberflöte, K. 620"
+
+
+def test_last_request_that_fails_to_send_still_finishes_the_album(picard_env, monkeypatch):
+    web = picard_env.web
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    get_url = web.get_url
+
+    def get_url_failing_for_the_opera(url, handler, **kwargs):
+        if url.path().endswith(ZAUBERFLOETE):
+            raise RuntimeError("broken")
+        return get_url(url, handler, **kwargs)
+
+    monkeypatch.setattr(web, "get_url", get_url_failing_for_the_opera)
+    album = start_album_load(load_fixture("zauberfloete"))
+    web.serve()
+
+    assert web.requested == [AKT_I, AKT_II]
+    assert album.loaded
+    assert not album.has_critical_tasks()
+    # The opera is known from its acts, but how many parts it has only from
+    # its own lookup.
+    overture = track(album, 1, 1)
+    assert (overture.metadata["work"], overture.metadata["movementtotal"]) == (
+        "Die Zauberflöte, K. 620",
+        "",
+    )
+    assert track(album, 1, 2).metadata["movementtotal"] == "31"
+
+
+def test_error_while_requesting_the_next_works_still_loads_the_album(
+    picard_env, monkeypatch, caplog
+):
+    web, store = picard_env.web, picard_env.module._store
+    monkeypatch.setattr(picard_env.module, "WINDOW", 1)
+    request = store.request
+
+    def broken_after_the_first(work_id, callback):
+        if web.requested:
+            raise RuntimeError("broken")
+        return request(work_id, callback)
+
+    monkeypatch.setattr(store, "request", broken_after_the_first)
+    album = start_album_load(load_fixture("zauberfloete"))
+    web.serve()
+
+    assert web.requested == [AKT_I]
+    assert album.loaded
+    assert not album.has_critical_tasks()
+    assert any("broken" in error for error in plugin_errors(caplog))
+
+
 def test_stop_aborts_albums_with_lookups_in_progress(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
@@ -1218,7 +1381,10 @@ def test_standalone_recording_refreshed_without_relationships_is_left_alone(pica
     assert "work_hierarchy" not in t.metadata
 
 
-def test_disabling_the_plugin_finishes_loading_albums(picard_env):
+@pytest.mark.parametrize("window", [1, 4])
+def test_disabling_the_plugin_finishes_loading_albums(picard_env, monkeypatch, window):
+    # With a window of one, Act II and the opera are still to be requested.
+    monkeypatch.setattr(picard_env.module, "WINDOW", window)
     album = start_album_load(load_fixture("zauberfloete"))
     assert album.has_critical_tasks()
 

@@ -686,14 +686,19 @@ soundtrack that lists the work as one of the songs the film uses (see the
 rules above). A work performed whole, which isn't a parent, is looked up too,
 for its key and its other names, and so is the work that a part with a
 catalogue number of its own arranges, to see that it's a whole work. The
-lookups are made for the whole release at once (twenty tracks of three suites
-cost three requests), shared with other albums loading at the same time, and
+lookups are made for the whole release (twenty tracks of three suites cost
+three requests), shared with other albums loading at the same time, and
 cached for 10 minutes. An album of songs or separate pieces, though, whose
 works have no parents, costs a request for each work, and Picard sends one
 a second: twelve songs take about twelve seconds longer to load than without
-the plugin. Picard waits for the lookups before creating the album's
-tracks, so each track is tagged once, with the complete hierarchy, before
-other plugins' track processors and the tagger scripts run. If a lookup fails,
+the plugin. The lookups go ahead of other albums' loading, so albums loaded
+together finish one after another, rather than all at the end, and an album
+added while a box set's works are looked up waits for them. Each album
+keeps up to four lookups in Picard's queue at a time, so one removed while
+loading leaves no more than four behind. Picard waits for the lookups before
+creating the album's tracks, so each track is tagged once, with the complete
+hierarchy, before other plugins' track processors and the tagger scripts
+run. If a lookup fails,
 the affected tracks are tagged with the levels that are known, and the album
 still loads. Picard's Stop button stops the lookups too, and the albums still
 loading are shown as stopped, as with Picard's own requests, rather than as

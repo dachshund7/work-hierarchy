@@ -61,8 +61,12 @@ How a release is tagged:
    that numbered parts arrange, needed to decide `work_index`), then `whole`
    (works performed whole, for the aliases and keys the release lacks; the
    aliases also steer which section a title names). Missing works come from the
-   `WorkStore` cache, or else are requested. `resolve()` is pure and runs again
-   each round, so it alone decides what to look up next.
+   `WorkStore` cache, or else are requested, `WINDOW` (four) at a time, each
+   answer sending the next, so a removed album leaves few lookups in Picard's
+   queue. `resolve()` is pure and runs again once all of a round's works have
+   answered, so it alone decides what to look up next. A lookup that isn't
+   done always waits for a work the store will answer, or nothing would
+   finish its album.
 4. When nothing is missing, `finished()` completes the task and calls
    `album._finalize_loading`. `process_track` (track metadata processor) then
    resolves each track against the album's works and calls `apply_tags`.
