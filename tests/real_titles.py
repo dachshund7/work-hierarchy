@@ -772,7 +772,6 @@ NOW = {
         "Boléro (conclusion)": None,
         "Boléro (finale)": None,
         # The version after the separator, taken for a section
-        "Boléro - extrait": "extrait",
         "“10” (’79) – Bolero: Short Version": "Short Version",
     },
     # Queen: Bohemian Rhapsody, whose partial recordings are mostly in medleys and live sets
@@ -791,8 +790,6 @@ NOW = {
         # A compilation before the separator, taken for the work's title in another
         # language, and what the track is after it for a section
         "Gramophone Magazine Contest Samples: Identify 5 works on a watery theme [October 2001 Sample 5]": "Identify 5 works on a watery theme [October 2001 Sample 5]",
-        # The version after the separator, taken for a section
-        "On the Beautiful, Blue Danube: Excerpt": "Excerpt",
     },
 }
 # fmt: on

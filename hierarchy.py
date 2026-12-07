@@ -189,6 +189,13 @@ _WORK_NUMBER_WORDS = _NUMBER_IN_SET | _CATALOGUES
 _CATALOGUE_NUM_RE = re.compile(r"^\d+[a-z]*(?:[/:.\-–][a-z]{0,3}\d+[a-z]*)*$", re.IGNORECASE)
 _ROMAN_CATALOGUE_NUM_RE = re.compile(r"^[IVX]+[a-z]*(?:[/:.\-–][A-Za-z]{0,3}\d+[a-z]*)*$")
 _NAME_SEPARATORS_RE = re.compile(r"[\s,;()\[\]\"“”„]+")
+#: Words that say a track has part of a work without saying which part, in
+#: the languages of real titles: "Boléro - extrait", "On the Beautiful,
+#: Blue Danube: Excerpt". Alone after the work's title, they name no
+#: section (see _names_a_part).
+_EXCERPT_WORDS = frozenset({"excerpt", "extract", "extrait", "auszug", "ausschnitt"})
+#: A word alone in brackets at the end of a text (see _ends_as_excerpt)
+_EXCERPT_BRACKET_RE = re.compile(r"[(\[{]\s*(\w+)\s*[)\]}]\s*$")
 
 
 @dataclass(frozen=True)
@@ -1482,7 +1489,18 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
     separates it from the title: "M. 81" in "Boléro - M. 81". What's only
     in brackets names one, as it follows a separator: "[Recapitulation]" in
     "Piano Sonata in B minor, S. 178: [Recapitulation]".
+
+    Nor does a word alone that says the track is an excerpt, in brackets or
+    not: "extrait" in "Boléro - extrait", or "Excerpt" in "On the
+    Beautiful, Blue Danube: Excerpt". It's the one word list the rules
+    read, as other words after the work's title can't be told from a
+    section by their shape: "Bolero - Conclusion" names a section,
+    "Yesterday - Remastered 2009" the version. Only the word alone: with
+    others, it can be part of a section's name.
     """
+    words = _folded_words(name)
+    if len(words) == 1 and words[0] in _EXCERPT_WORDS:
+        return False
     return bool(name and name != own_name and not _names_only(name, "" if whole else work_title))
 
 
@@ -1683,6 +1701,12 @@ def _without_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> s
       _has_further_on): what follows the separator isn't all part of the
       work, as in "2001: The Beautiful Blue Danube Waltz (excerpt)", with
       the alias "Blue Danube Waltz".
+    - what follows the separator ends in brackets that say the track is an
+      excerpt (see _ends_as_excerpt). It's the work that's excerpted, by a
+      name the plugin may not know: a lookup that failed leaves the work
+      without aliases, and "Fantasia 2000: The Sorcerer's Apprentice
+      (excerpt)" would name the section "The Sorcerer's Apprentice
+      (excerpt)".
     """
     quoting = _quoting(title, work_title)
     if quoting:
@@ -1714,11 +1738,25 @@ def _without_work(title: str, work_title: str, aliases: Sequence[str] = ()) -> s
     ):
         return ""
     names = [work_title, *(alias for alias in aliases if alias not in named_before)]
-    named = _only_brackets(rest) or any(
-        _is_title(rest, name) or _starts_with_name(rest, name) or _has_further_on(rest, name)
-        for name in names
+    named = (
+        _only_brackets(rest)
+        or _ends_as_excerpt(rest)
+        or any(
+            _is_title(rest, name) or _starts_with_name(rest, name) or _has_further_on(rest, name)
+            for name in names
+        )
     )
     return "" if named else rest
+
+
+def _ends_as_excerpt(text: str) -> bool:
+    """Whether a text ends in brackets with only a word that says it's an excerpt.
+
+    As "Waltz: On the Beautiful Blue Danube (excerpt)" or "An der schönen,
+    blauen Donau, Walzer, Op. 314 [Excerpt]" do (see _EXCERPT_WORDS).
+    """
+    match = _EXCERPT_BRACKET_RE.search(text)
+    return match is not None and _fold(match.group(1)) in _EXCERPT_WORDS
 
 
 def _find_outside_brackets(text: str, separator: str) -> int:

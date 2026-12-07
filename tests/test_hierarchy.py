@@ -958,6 +958,8 @@ def test_part_of_a_movement_is_named_after_the_recording(title, excerpt):
         # A list after it, which may be the works of a medley, when neither
         # the work's title nor an alias says it's the work
         "Feuerwerksmusik: Ouvertüre / Allegro",
+        # A word alone that says the track is an excerpt
+        "Music for the Royal Fireworks - extrait",
     ],
 )
 def test_titles_naming_no_part_of_the_movement(title):
@@ -1350,12 +1352,24 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         ),
         ("Siegfried Idyll, WWV 103", "Siegfried-Idyll (Exc.)"),
         ("Boléro", "Bolero-Kurzfassung"),
+        # A word alone after the separator that says the track is an excerpt,
+        # after the work's title or another
+        ("Boléro", "Boléro - extrait"),
+        ("An der schönen blauen Donau, op. 314", "On the Beautiful, Blue Danube: Excerpt"),
     ],
 )
 def test_titles_naming_only_the_work_name_no_section(work_title, title):
     metadata = tagged(work("w", work_title), title)
     assert "movement" in metadata.deleted
     assert first_excerpt(metadata) is None
+
+
+def test_a_word_for_an_excerpt_before_the_separator_leaves_the_section():
+    metadata = tagged(
+        work("w", "Sinfonia nro 7 C-duuri, op. 105"),
+        "Symphony No. 7 in C major Op. 105 (excerpt): Vivace - Presto - Adagio",
+    )
+    assert metadata["movement"] == "Vivace - Presto - Adagio"
 
 
 @pytest.mark.parametrize(
@@ -1446,6 +1460,22 @@ SORCERER = with_aliases("L’Apprenti sorcier", "The Sorcerer's Apprentice")
 )
 def test_titles_naming_the_work_by_another_name_name_no_section(node, title):
     metadata = tagged(node, title)
+    assert "movement" in metadata.deleted
+    assert first_excerpt(metadata) is None
+
+
+@pytest.mark.parametrize(
+    ("work_title", "title"),
+    [
+        ("L’Apprenti sorcier", "Fantasia 2000: The Sorcerer's Apprentice (excerpt)"),
+        ("An der schönen blauen Donau, op. 314", "2001: The Beautiful Blue Danube Waltz (excerpt)"),
+        ("An der schönen blauen Donau, op. 314", "Waltz: On the Beautiful Blue Danube (excerpt)"),
+    ],
+)
+def test_excerpts_of_a_work_by_a_name_not_known_name_no_section(work_title, title):
+    # The work without its aliases, as when its lookup failed: what follows
+    # the separator, ending in "(excerpt)", is still taken for the work
+    metadata = tagged(work("w", work_title), title)
     assert "movement" in metadata.deleted
     assert first_excerpt(metadata) is None
 

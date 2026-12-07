@@ -279,12 +279,21 @@ The rules:
   work's title and a separator, it does name one: "Piano Sonata in B
   minor, S. 178: [Recapitulation]" gets the `movement` "[Recapitulation]",
   and "Music for the Royal Fireworks: (Adagio)" names "(Adagio)".
-  These rules read a title's shape, not what its words mean, so three cases
-  come out wrong. What follows the separator after the work's title is
-  taken for a section even when it's the track's version or performer, in
-  brackets or not: "Yesterday - Remastered 2009" gets the `movement`
-  "Remastered 2009", "Boléro - extrait" gets "extrait", "Requiem, K. 626 -
-  Live" gets "Live", and "Yesterday: (live)" gets "(live)". And a dash
+  These rules read a title's shape, not what its words mean, but for a word
+  alone after the separator that says the track is an excerpt, in brackets
+  or not: excerpt, extract, extrait, Auszug or Ausschnitt. "Boléro -
+  extrait" and "On the Beautiful, Blue Danube: Excerpt" name no section.
+  Nor does what follows a separator after something other than the work's
+  title, when it ends with one of those words alone in brackets: it's the
+  work being excerpted, by a name the plugin may not know. Its aliases
+  would tell, but a lookup that failed leaves it without them, and
+  "Fantasia 2000: The Sorcerer's Apprentice (excerpt)" still names none.
+  Otherwise three cases come out wrong. What follows the separator after
+  the work's title is taken for a section even when it's the track's
+  version or performer, in brackets or not: "Yesterday - Remastered 2009"
+  gets the `movement` "Remastered 2009", "“10” (’79) – Bolero: Short
+  Version" gets "Short Version", "Requiem, K. 626 - Live" gets "Live", and
+  "Yesterday: (live)" gets "(live)". And a dash
   after a bracket is taken for one that adds to it, even when the bracket
   translates the title: "Vltava (Die Moldau) - Allegro" names no section.
   And what's before the separator is taken for the work in another
