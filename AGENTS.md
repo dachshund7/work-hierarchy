@@ -9,8 +9,8 @@ installs it by cloning it and loads `MANIFEST.toml` and `__init__.py` from the
 top level, so every committed file ships to users.
 
 `README.md` is the specification. Its "What gets written" rules and its
-`work_hierarchy` field reference describe every behaviour the code has. Read
-the relevant rule before changing behaviour, and update it in the same commit.
+`work_hierarchy` field reference describe every behavior the code has. Read
+the relevant rule before changing behavior, and update it in the same commit.
 
 ## Commands
 
@@ -77,7 +77,7 @@ How a release is tagged:
    keeps edits made in Picard meanwhile.
 
 Each recording is resolved on its own. Which level is "the work"
-(`_work_index`, the catalogue-number rule) depends on the other works in the
+(`_work_index`, the catalog-number rule) depends on the other works in the
 same track, never on other tracks.
 
 `WorkStore` is a single module-level instance. It merges concurrent requests
@@ -85,7 +85,7 @@ for a work and caches the raw responses for 10 minutes. It keeps the raw JSON,
 not `WorkInfo`, so artists are named afresh under Picard's current
 translation options. It also fails pending lookups when the web service drops
 requests without calling their handlers, so an album never waits forever:
-`_reply_finished` watches Picard's network manager for a reply cancelled
+`_reply_finished` watches Picard's network manager for a reply canceled
 without its handler being called (a transfer timeout on Qt 6.9 and
 earlier), taking only one with the plugin's own query (`WORK_INC`) for its
 own, and `_requests_changed` fails whatever is pending once Picard has
@@ -101,7 +101,7 @@ or it would never finish loading (`AncestorLookup._received`).
 The plugin relies on some Picard internals: `picard.mbjson._translate_artist_node`
 (guarded, falling back to `main_names`), `album._pending_tasks`,
 `album._finalize_loading`, `web_service.manager` (guarded: without it,
-cancelled lookups are only noticed once Picard is idle), `tagger.stopping`
+canceled lookups are only noticed once Picard is idle), `tagger.stopping`
 (read as false if missing) and `NonAlbumTrack.callback`, which Picard calls
 once a standalone recording's scripts have run (without it, their output is
 found by running them again). It calls `album.add_task` rather than
@@ -123,7 +123,7 @@ the order in which `MainWindow.stop_network_requests` stops, and that
   `tests/fixtures/titles/` with the works each recording performs, so each
   is read as in Picard. Liszt's Piano Sonata in B minor, S. 178, and
   Sibelius's 7th have sections titled in many ways. Till Eulenspiegel's
-  titles add catalogue numbers its title lacks, and Ravel's Introduction et
+  titles add catalog numbers its title lacks, and Ravel's Introduction et
   allegro's title names its sections. The partial recordings of Boléro and
   Bohemian Rhapsody are mostly excerpts and live versions, whose titles
   name none: they test the rules that keep such titles from naming a
@@ -232,14 +232,66 @@ names one is a miss, the cost of that preference, not a bug.
   GitHub, so a version no one pushed reaches no one. If an unpushed commit
   has bumped it already (`git log origin/main..HEAD -- MANIFEST.toml`),
   leave it, unless the commits now add a tag or JSON field and it was only
-  a patch bump. `long_description` in `MANIFEST.toml` summarises the
+  a patch bump. `long_description` in `MANIFEST.toml` summarizes the
   features for Picard's plugin list, so keep it current.
-- **Writing style.** Docstrings, comments, the README and commit messages are
-  plain English. They explain *why* with a concrete MusicBrainz example, a
-  real work title such as "Die Zauberflöte, K. 620: Akt I". Commit subjects are
-  imperative and describe behaviour, not code ("Don't take the songs a
-  soundtrack uses for its movements"). Commit bodies explain the MusicBrainz
-  case that prompted the change.
+
+## Writing
+
+These rules cover the Markdown files (`README.md` and this one), the
+descriptions in `MANIFEST.toml`, the GitHub release notes, docstrings,
+comments and commit messages. The first applies to everything written in the
+project, `docs/` and the tests included.
+
+- American English everywhere: documents, docstrings and comments, log and
+  commit messages, identifiers and test names (`behavior`, `canceled`,
+  `catalog`, `labeled`, `summarize`). What comes from elsewhere stays as it
+  is: MusicBrainz's titles, aliases and other data, quoted however they're
+  spelled, Picard's and Qt's names and text, and the translations in the
+  `MANIFEST.toml` `_i18n` tables.
+- Plain, direct sentences that say what a thing does. No marketing words
+  (powerful, seamless, simply), no filler (automatically, just, labels such
+  as "Rules to know:"), and no opening sentence that describes the page
+  ("This section describes…").
+- Explain *why* with a concrete MusicBrainz example: a real work title such
+  as "Die Zauberflöte, K. 620: Akt I", or a real recording's title for a
+  rule that reads titles. A made-up title shows how a rule reads it, not why
+  the rule is right, as the Tests section says.
+- No em dashes. Use a colon, a semicolon, a comma, parentheses or a new
+  sentence. Quoted titles keep their own, and so does the code that matches
+  them as separators.
+- **Bold** for the label that starts a list item naming a thing, such as a
+  tag, a field or a convention, and for the names of Picard's UI elements
+  (**Options → Plugins**, **Install plugin…**, the **URL** tab). Not for
+  emphasis. An option's label is quoted as well: **Options → Metadata →
+  "Use track relationships"**. `MANIFEST.toml` is plain text: there, write
+  Options > Metadata and quote the label. UI names are written as Picard
+  writes them, from its source (`picard/ui/forms/` and the `_()` strings in
+  `picard/ui/`).
+- Code formatting for what's typed or read literally: tag names and
+  variables (`movement`, `_workid`), JSON fields, commands, file names and
+  paths, and code. Titles and names from MusicBrainz go in double quotes.
+- GitHub alert boxes (`> [!WARNING]`, `> [!IMPORTANT]`) only for what can
+  cost the reader something, such as tags in their files that the plugin
+  deletes or replaces. Anything else is plain text.
+- Each fact in one place, which the others link to, so that two documents
+  can't disagree. The README is the specification: AGENTS.md links to its
+  rules rather than restating them, and `long_description` and the release
+  notes sum them up. A link may sum a fact up in a clause; its details stay
+  in its home.
+- Check every claim against the code and the tests, not against another
+  document. Counts of titles and parts read right come from running
+  `tests/test_real_titles.py` and `tests/test_part_names.py` with `-s`.
+- Hard-wrap prose at 80 columns, `MANIFEST.toml`'s descriptions included,
+  except in the release notes, which keep each paragraph and list item to
+  one line. Tables and code blocks can run longer.
+- Commit subjects are imperative and describe behavior, not code ("Don't
+  take the songs a soundtrack uses for its movements"). Commit bodies
+  explain the MusicBrainz case that prompted the change.
+- In the release notes, each item starts with a bold label and is a full
+  sentence or more. What's new says what the plugin does now; Fixes says
+  what went wrong before, as "Picard 3.0.6 changed how it runs tagger
+  scripts, which broke re-tagging a standalone recording", then what it does
+  instead. Each has a real MusicBrainz work as its example.
 
 ## Trying changes in Picard
 
