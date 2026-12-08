@@ -9,7 +9,7 @@ movement: "„O ew’ge Nacht“ (Tamino, Priester)" in "Akt I: „O ew’ge Nac
 hierarchy.py, so that it can say where they go wrong:
 
 - The section is what the title says of which part of the work the track
-  is, after the work's title, its catalogue numbers and the separator, as
+  is, after the work's title, its catalog numbers and the separator, as
   written: with its own number ("II. Andante sostenuto"), its brackets
   ("Allegro energico (Fugue)"), its spelling and its capitals, but without
   the dash at the end of a section that runs on into the next track.
@@ -472,7 +472,7 @@ SECTIONS = {
         "Symphony no. 7 in C, op. 105: Vivace - Presto - Adagio": "Vivace - Presto - Adagio",
         "Symphony no. 7 in C, op. 105: Vivacissimo": "Vivacissimo",
     },
-    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalogue number
+    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalog number
     "a4c3bb91-929f-3daf-9b6b-171678700358": {
         "Till Eulenspiegel": None,
         "Till Eulenspiegel lustige Streiche, op. 28: 4 bars before fig. 38 -": "4 bars before fig. 38",
@@ -618,7 +618,7 @@ SECTIONS = {
         "An der schönen blauen Donau (Auszug)": None,
         "An der schönen blauen Donau op. 314 (Blue Danube Waltz) (excerpt)": None,
         "An der schönen blauen Donau, op. 314 (excerpt)": None,
-        # "Walzer" says what the work is, before its catalogue number
+        # "Walzer" says what the work is, before its catalog number
         "An der schönen, blauen Donau, Walzer, Op. 314 [Excerpt]": None,
         "Blue Danube": None,
         "Blue Danube Waltz": None,
@@ -816,9 +816,9 @@ NOW = {
         "Symphony no. 7 in C major, op. 105. III. Allegro molto moderato (1960)": None,
         "Symphony no. 7 in C major, op. 105. IV. Vivace – Presto – Adagio (1960)": None,
     },
-    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalogue number
+    # Strauss: Till Eulenspiegels lustige Streiche, a title with no catalog number
     "a4c3bb91-929f-3daf-9b6b-171678700358": {
-        # No separator between the work's title and a catalogue number it lacks,
+        # No separator between the work's title and a catalog number it lacks,
         # and no ": " or " - " after it
         "Till Eulenspiegels lustige Streiche Op. 28, Bar 137": None,
         "Till Eulenspiegels lustige Streiche Op. 28, Bar 485": None,

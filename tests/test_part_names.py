@@ -107,11 +107,11 @@ def test_every_part_is_from_a_saved_work():
 def test_every_part_has_a_name(work_id):
     # A fetch adds the parts MusicBrainz's editors added, which need a name
     # here, and drops the ones they renamed
-    fetched, labelled = set(saved_parts(work_id)), set(NAMES[work_id])
-    new, gone = sorted(fetched - labelled), sorted(labelled - fetched)
+    fetched, labeled = set(saved_parts(work_id)), set(NAMES[work_id])
+    new, gone = sorted(fetched - labeled), sorted(labeled - fetched)
     assert not new, f"Parts to add to real_part_names.py: {new}"
     assert not gone, f"Parts no longer fetched: {gone}"
-    assert set(NOW.get(work_id, {})) <= labelled
+    assert set(NOW.get(work_id, {})) <= labeled
 
 
 @pytest.mark.parametrize("work_id", sorted(NAMES))

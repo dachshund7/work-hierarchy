@@ -24,7 +24,7 @@ from hierarchy import (
     StandardTags,
     WorkInfo,
     WorkLink,
-    _catalogue_numbers,
+    _catalog_numbers,
     _numeral_value,
     apply_composer_tags,
     apply_lyricist_tags,
@@ -122,7 +122,7 @@ def performed(*works, attributes=()):
             1,
             ("Vorspiel", None),
         ),
-        # A catalogue's letter isn't a part number.
+        # A catalog's letter isn't a part number.
         ("Impromptus, D. 899: No. 1", "Impromptus, op. 90, D. 899", 1, ("No. 1", None)),
         ("Symphony No. 5: III. Scherzo", "Symphony no. 5 in C minor, op. 67", 3, ("Scherzo", 3)),
         # Case and accents are ignored when matching the prefix.
@@ -190,7 +190,7 @@ def performed(*works, attributes=()):
         ("Akt I", "Akt I", 1, ("Akt I", None)),
         # Not a Roman numeral.
         ("Op. 10: IIII. Etude", "Op. 10", 4, ("IIII. Etude", None)),
-        # A letter, or a catalogue such as Schubert's, rather than 100 or 500.
+        # A letter, or a catalog such as Schubert's, rather than 100 or 500.
         ("Mass in B minor: C. Credo", "Mass in B minor", None, ("C. Credo", None)),
         ("Impromptus: D. 899", "Impromptus", None, ("D. 899", None)),
         # A period or comma that is the parent's own, followed by its next
@@ -411,7 +411,7 @@ def test_parent_whose_title_the_work_extends_is_preferred():
         "c",
         "Winterreise, D. 911: No. 1. Gute Nacht",
         parents=[
-            link("x", "Schubert: Favourite Songs", 3),
+            link("x", "Schubert: Favorite Songs", 3),
             link("w", "Winterreise, D. 911", 1),
         ],
     )
@@ -757,7 +757,7 @@ def test_standard_tags_number_the_levels_above_the_movement():
     assert (tags.movement, tags.movementnumber) == ("I. oddíl: III. Sequentia: Quid sum miser", 3)
 
 
-# A part with a catalogue number of its own is the work
+# A part with a catalog number of its own is the work
 
 WTC = work("wtc", "The Well-Tempered Clavier")
 BOOK_I = work("book1", "The Well-Tempered Clavier, Book I", parents=[link("wtc", WTC.title, 1)])
@@ -782,7 +782,7 @@ def wtc_tags(*works):
     return standard_tags(resolve(performed(*works), WTC_WORKS).segments)
 
 
-def test_a_part_with_its_own_catalogue_number_is_the_work():
+def test_a_part_with_its_own_catalog_number_is_the_work():
     resolution = resolve(performed(PRELUDE_846), WTC_WORKS)
     assert [s.work_index for s in resolution.segments] == [2]
     tags = standard_tags(resolution.segments)
@@ -792,7 +792,7 @@ def test_a_part_with_its_own_catalogue_number_is_the_work():
     assert wtc_tags(FUGUE_846, PRELUDE_846).movement == "Prelude / Fugue"
 
 
-def test_a_whole_part_with_its_own_catalogue_number_is_not_a_movement():
+def test_a_whole_part_with_its_own_catalog_number_is_not_a_movement():
     assert wtc_tags(BWV_846) == StandardTags((BWV_846.title,), work_ids=(BWV_846.id,))
     # Unless it has no parts, like a movement with a number of its own
     without_parts = dataclasses.replace(BWV_846, parts=())
@@ -861,7 +861,7 @@ def test_numbers_that_movements_repeat_do_not_make_them_works():
     assert standard_tags(resolve(performed(allemande), works).segments).work == (
         "Französische Suite Nr. 2 c-Moll, BWV 813",
     )
-    # Nor do acts, which have no catalogue numbers
+    # Nor do acts, which have no catalog numbers
     tags = standard_tags(zauberfloete_segments(1, 4))
     assert tags.work == ("Die Zauberflöte, K. 620",)
 
@@ -874,7 +874,7 @@ def test_numbers_that_movements_repeat_do_not_make_them_works():
         ("12 sonate da camera, op. 2", ["op 2"]),
         ("Fantasia in A major, TWV 40:18", ["twv 40:18"]),
         ("Sonata in E-flat major, Hob. XVI:52", ["hob xvi:52"]),
-        # A key's letters, or another catalogue's, after the separator
+        # A key's letters, or another catalog's, after the separator
         ("Concerto in D major, TWV 51:D7", ["twv 51:d7"]),
         ("Sonata in G major, Hob. XVI:G1", ["hob xvi:g1"]),
         ("Piano Sonata in B minor, S178/R21", ["s 178/r21"]),
@@ -897,8 +897,8 @@ def test_numbers_that_movements_repeat_do_not_make_them_works():
         ("Sonata, op. posth.", []),
     ],
 )
-def test_catalogue_numbers(name, numbers):
-    assert _catalogue_numbers(name) == numbers
+def test_catalog_numbers(name, numbers):
+    assert _catalog_numbers(name) == numbers
 
 
 # A part with a number of its own that arranges a whole work is the work
@@ -1120,8 +1120,8 @@ def test_shortened_work_title_names_no_part_of_a_movement():
         assert first_excerpt(metadata) is None
 
 
-def test_catalogue_number_names_no_part_of_a_movement():
-    # A catalogue number the parent's title lacks leaves the movement its own
+def test_catalog_number_names_no_part_of_a_movement():
+    # A catalog number the parent's title lacks leaves the movement its own
     # name, whatever separates it from the title, rather than naming it
     # "HWV 348"
     suite = work("s", "Water Music Suite no. 1 in F major")
@@ -1306,12 +1306,12 @@ def sonata_section(title, attributes=("partial",)):
         ("Liszt - Klaviersonate h-Moll: Andante sostenuto", "Andante sostenuto"),
         # Only in brackets after the work's title and the separator
         ("Piano Sonata in B minor, S. 178: [Recapitulation]", "[Recapitulation]"),
-        # Searle's and Raabe's catalogue numbers, joined by a "/", which is
+        # Searle's and Raabe's catalog numbers, joined by a "/", which is
         # no list before a colon or a dash
         ("Piano Sonata in B minor, S178/R21: Lento assai", "Lento assai"),
         ("Klaviersonate h-Moll, S178/R21 - Lento assai", "Lento assai"),
         ("Klaviersonate h-Moll, S178/R21: Lento assai", "Lento assai"),
-        # A lettered part after ": " isn't read as a catalogue number ("B.")
+        # A lettered part after ": " isn't read as a catalog number ("B.")
         ("Klaviersonate h-Moll: B. 1. Allegro", "B. 1. Allegro"),
         # After a comma
         (
@@ -1393,13 +1393,13 @@ def test_sections_after_the_whole_title_may_repeat_its_words(work_title, section
             "II. Tills Streiche",
         ),
         # Numbers at the end are the section's after the work's: the bars,
-        # though "m." is also Marnat's catalogue of Ravel
+        # though "m." is also Marnat's catalog of Ravel
         (
             "Till Eulenspiegels lustige Streiche",
             "Till Eulenspiegels lustige Streiche, op. 28: Epilog, m. 600–657",
             "Epilog, m. 600–657",
         ),
-        # A lettered part after ": " stays intact, not read as a catalogue number
+        # A lettered part after ": " stays intact, not read as a catalog number
         ("Symphony", "Symphony: B. 1. Allegro", "B. 1. Allegro"),
         # After a shortened form of the work's title
         ("Sinfonie Nr. 7 C-Dur", "Sinfonie Nr. 7, op. 105: Adagio", "Adagio"),
@@ -1416,9 +1416,7 @@ def test_sections_after_the_whole_title_may_repeat_its_words(work_title, section
         ),
     ],
 )
-def test_catalogue_numbers_the_title_lacks_are_the_works_not_the_sections(
-    work_title, title, section
-):
+def test_catalog_numbers_the_title_lacks_are_the_works_not_the_sections(work_title, title, section):
     # MusicBrainz's title has no "op. 28", so it isn't quoted with the title
     assert tagged(work("w", work_title), title)["movement"] == section
 
@@ -1487,7 +1485,7 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         ("Symphony no. 7 in C major, op. 105", "Symphony No. 7, op. 105, in C major"),
         ("Piano Sonata in E-flat major, Hob. XVI:52", "Piano Sonata, Hob. XVI:52 - E-flat major"),
         ("Sonata for Piano in B minor, S. 178", "Sonata for Piano, S. 178"),
-        # A catalogue number the work's title lacks, however it's written
+        # A catalog number the work's title lacks, however it's written
         ("Boléro", "Boléro, M. 81"),
         ("Boléro", "Boléro, M81"),
         ("Piano Sonata no. 3 in C major", "Piano Sonata no. 3 in C major, op. 2/3"),
@@ -1531,7 +1529,7 @@ def test_separators_in_brackets_name_no_part_of_a_movement(title):
         ("Bohemian Rhapsody", "Track 1. Bohemian Rhapsody - 2011 Remaster"),
         ("Symphony no. 3", "Charles V. Stanford - Symphony no. 3"),
         ("Prelude and Fugue in C major, BWV 846", "Wohltemperiertes Klavier I. Präludium - Fuge"),
-        # Only brackets after a catalogue number the work's title lacks
+        # Only brackets after a catalog number the work's title lacks
         ("Boléro", "Boléro, M. 81 (excerpt)"),
         ("Boléro", "Boléro, M. 81 [Excerpt]"),
         # or after words before it, which are part of the work's title
@@ -1577,7 +1575,7 @@ def test_a_word_for_an_excerpt_before_the_separator_leaves_the_section():
         ("Yesterday", "Yesterday / Michelle"),
         ("Whole Lotta Love", "Whole Lotta Love/Ramble On"),
         ("Yesterday", "Yesterday; Hey Jude"),
-        # after a catalogue number the work's title lacks too
+        # after a catalog number the work's title lacks too
         ("Boléro", "Boléro, M. 81 / La Valse"),
         ("Boléro", "Boléro, M. 81/La Valse"),
         ("Boléro", "Boléro, M. 81; La Valse"),

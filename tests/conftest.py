@@ -20,7 +20,7 @@ from picard.plugin3.api import PluginApi
 from picard.tagger import Tagger
 from picard.webservice import WSRequest
 from PyQt6 import QtCore, QtNetwork
-from support import CANCELLED, finished_reply, installed_plugin, load_work
+from support import CANCELED, finished_reply, installed_plugin, load_work
 
 
 class FakeNetworkManager(QtCore.QObject):
@@ -96,7 +96,7 @@ class FakeWebService(QtCore.QObject):
         """Do what Picard's Stop does, in its order.
 
         The first ``in_progress`` queued lookups have started: their replies
-        are cancelled, and their handlers called with the cancellation
+        are canceled, and their handlers called with the cancellation
         before the network manager says they finished. The rest are
         dropped. Then ``albums`` still loading are aborted, and pending
         requests are reported changed.
@@ -105,7 +105,7 @@ class FakeWebService(QtCore.QObject):
         del self.queue[:in_progress]
         for work_id, handler in started:
             reply = finished_reply(self.urls[work_id])
-            handler(b"", reply, CANCELLED)
+            handler(b"", reply, CANCELED)
             self.manager.finished.emit(reply)
         self.queue.clear()
         for album in albums:

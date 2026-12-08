@@ -149,7 +149,7 @@ _SEPARATORS = ":.,;/|-–—"
 #: Minor, Part 1: Lento assai" do.
 _LIST_SEPARATORS = ("/", ";")
 #: A list separator anywhere in a title (see _without_work). A "/" with no
-#: space beside it joins catalogue numbers instead, as in "S178/R21".
+#: space beside it joins catalog numbers instead, as in "S178/R21".
 _LIST_SEPARATOR_RE = re.compile(r";|\s/|/\s")
 _LEADING_SEPARATORS_RE = re.compile(rf"^[\s{re.escape(_SEPARATORS)}]+")
 #: What can come between a parent's last word and the separator: anything
@@ -176,28 +176,28 @@ _CONTINUATION_RE = re.compile(r"\s+[-–—]+$")
 _ROMAN_RE = re.compile(r"^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
 _ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
 
-#: The catalogues of composers' works, as written before the numbers, as in
+#: The catalogs of composers' works, as written before the numbers, as in
 #: "BWV 846", "op. 2 no. 4", "K. 331" or "TWV 40:18".
-_CATALOGUES = frozenset({
+_CATALOGS = frozenset({
     "anh", "b", "bb", "buxwv", "bwv", "cw", "d", "fp", "fwv", "gwv", "h", "hob", "hwv", "jw", "k",
     "kv", "l", "lwv", "m", "mwv", "op", "rv", "s", "sv", "swv", "sz", "trv", "twv", "w", "wab",
     "wd", "woo", "wq", "wwv", "z", "zwv",
 })  # fmt: skip
-#: Catalogues that number their groups in Roman numerals, as in "Hob. XVI:52".
-_ROMAN_CATALOGUES = frozenset({"hob", "jw"})
+#: Catalogs that number their groups in Roman numerals, as in "Hob. XVI:52".
+_ROMAN_CATALOGS = frozenset({"hob", "jw"})
 #: How a number in a set is introduced, as in "op. 2 no. 4".
 _NUMBER_IN_SET = frozenset({"no", "nr", "nº", "n°"})
 #: The words after which a number is the work's, not a part's (see
 #: _has_part_number).
-_WORK_NUMBER_WORDS = _NUMBER_IN_SET | _CATALOGUES
-#: The numeric part of a catalogue number ("846", "374a/359", "40:18",
-#: "825–830"), or a Roman group number for _ROMAN_CATALOGUES ("XVI:52",
+_WORK_NUMBER_WORDS = _NUMBER_IN_SET | _CATALOGS
+#: The numeric part of a catalog number ("846", "374a/359", "40:18",
+#: "825–830"), or a Roman group number for _ROMAN_CATALOGS ("XVI:52",
 #: "VIII/17"), without accepting words joined after an unspaced separator
 #: ("28:Epilog", "28–Epilog"). A number after the separator can start with
 #: a few letters: a key's, as in Telemann's "TWV 51:D7" or Haydn's "Hob.
-#: XVI:G1", or another catalogue's, as Raabe's in Liszt's "S178/R21".
-_CATALOGUE_NUM_RE = re.compile(r"^\d+[a-z]*(?:[/:.\-–][a-z]{0,3}\d+[a-z]*)*$", re.IGNORECASE)
-_ROMAN_CATALOGUE_NUM_RE = re.compile(r"^[IVX]+[a-z]*(?:[/:.\-–][A-Za-z]{0,3}\d+[a-z]*)*$")
+#: XVI:G1", or another catalog's, as Raabe's in Liszt's "S178/R21".
+_CATALOG_NUM_RE = re.compile(r"^\d+[a-z]*(?:[/:.\-–][a-z]{0,3}\d+[a-z]*)*$", re.IGNORECASE)
+_ROMAN_CATALOG_NUM_RE = re.compile(r"^[IVX]+[a-z]*(?:[/:.\-–][A-Za-z]{0,3}\d+[a-z]*)*$")
 _NAME_SEPARATORS_RE = re.compile(r"[\s,;()\[\]\"“”„]+")
 #: Words that say a track has part of a work without saying which part, in
 #: the languages of real titles: "Boléro - extrait", "On the Beautiful,
@@ -583,7 +583,7 @@ class Resolution:
     #: a track's title are the work's rather than a section's.
     whole: frozenset[str] = frozenset()
     #: IDs of the works that performed parts arrange, that weren't looked
-    #: up: a part with a catalogue number of its own is the work if it
+    #: up: a part with a catalog number of its own is the work if it
     #: arranges a whole work, which only that work's lookup tells (see
     #: _work_index).
     arranged: frozenset[str] = frozenset()
@@ -1654,7 +1654,7 @@ def _excerpt(
 def _level_number(name: str) -> int | None:
     """The number of a level named by a word and a number alone: 2 for "Akt II".
 
-    None for a number in a set or a catalogue number, as "No. 2" and "K.
+    None for a number in a set or a catalog number, as "No. 2" and "K.
     620" are.
     """
     match = _NUMBERED_LEVEL_RE.fullmatch(name.strip())
@@ -1702,11 +1702,11 @@ def _section(title: str, work: Node) -> str | None:
 
     None if the title names only the work. It can be the work's own title,
     or a shortened form of it ("Sinfonie Nr. 7 C-Dur" for "Sinfonie Nr. 7
-    C-Dur, op. 105"), or add a catalogue number MusicBrainz's title lacks
+    C-Dur, op. 105"), or add a catalog number MusicBrainz's title lacks
     ("Boléro, M. 81", "Boléro - M. 81"): what follows the work's title then
-    has no word of its own but those of catalogue numbers. After a comma,
+    has no word of its own but those of catalog numbers. After a comma,
     such a number is the work's before a section too (see
-    _without_catalogue_numbers): "Till Eulenspiegels lustige Streiche, op.
+    _without_catalog_numbers): "Till Eulenspiegels lustige Streiche, op.
     28: Epilog" names the "Epilog". At the end, but for brackets, it's the
     work's too, with any words before it: "An der schönen, blauen Donau,
     Walzer, Op. 314 [Excerpt]" names none.
@@ -1747,9 +1747,9 @@ def _names_a_part(name: str, own_name: str, work_title: str, whole: bool) -> boo
     """Whether what a title has after a work's title (see _part_after_work) names a part of it.
 
     It doesn't when it's empty, the name the part already has, or has no
-    word but those of the work's title and catalogue numbers (see
+    word but those of the work's title and catalog numbers (see
     _names_only). The work's title's words do name a part after the whole
-    of it (``whole``), but a catalogue number alone never does, whatever
+    of it (``whole``), but a catalog number alone never does, whatever
     separates it from the title: "M. 81" in "Boléro - M. 81". What's only
     in brackets names one, as it follows a separator: "[Recapitulation]" in
     "Piano Sonata in B minor, S. 178: [Recapitulation]".
@@ -1772,8 +1772,8 @@ def _part_after_work(title: str, work_title: str, aliases: Sequence[str]) -> tup
     """What a recording's title names after a work's title, and whether it quoted the whole title.
 
     Strips any trailing continuation dash and, when a comma ends the work's
-    title, any leading catalogue numbers the work's title lacks (see
-    _without_catalogue_numbers). Returns ("", False) if the title is the
+    title, any leading catalog numbers the work's title lacks (see
+    _without_catalog_numbers). Returns ("", False) if the title is the
     work's own, can't be read as naming a part of it (see _without_work,
     which reads ``aliases`` too), or introduces another work with a "/" or
     ";".
@@ -1791,12 +1791,12 @@ def _part_after_work(title: str, work_title: str, aliases: Sequence[str]) -> tup
         return "", False
     rest = title[end:].strip()
     if end and title[:end].rstrip().endswith(","):
-        rest = _without_catalogue_numbers(rest)
+        rest = _without_catalog_numbers(rest)
     return rest, whole
 
 
-def _without_catalogue_numbers(name: str) -> str:
-    """What follows a work's title after a comma, without the catalogue numbers it starts with.
+def _without_catalog_numbers(name: str) -> str:
+    """What follows a work's title after a comma, without the catalog numbers it starts with.
 
     The numbers are the work's, in a title that has them where
     MusicBrainz's doesn't, and the section comes after them: "op. 28, TrV
@@ -1805,7 +1805,7 @@ def _without_catalogue_numbers(name: str) -> str:
     note like a year between the numbers and ": " is skipped too: "op. 28
     (1895): Epilog" is "Epilog". The section's own number stays, though the
     numbers have it too: "op. 2 no. 1: 1. Allegro" is "1. Allegro" (see
-    _is_catalogue_numbers).
+    _is_catalog_numbers).
 
     Nothing is left of "M. 81 (excerpt)", after "Boléro": what's in
     brackets after the numbers names no section, as it doesn't after the
@@ -1818,12 +1818,12 @@ def _without_catalogue_numbers(name: str) -> str:
     Unless the text starts with the work's numbers: its title ends there,
     and numbers at the end are the section's. "op. 28: Epilog, m. 600–657"
     is "Epilog, m. 600–657", its bars, though "m." is also Marnat's
-    catalogue of Ravel.
+    catalog of Ravel.
     """
     rest = name
     numbered = False
     for match in _WORD_RE.finditer(name):
-        if not _is_catalogue_numbers(name[: match.end()]):
+        if not _is_catalog_numbers(name[: match.end()]):
             continue
         numbered = True
         after = name[match.end() :]
@@ -1847,18 +1847,18 @@ def _without_catalogue_numbers(name: str) -> str:
                 rest = ""
         elif not _WORD_RE.search(after):
             rest = ""
-    if not numbered and _ends_with_catalogue_numbers(name):
+    if not numbered and _ends_with_catalog_numbers(name):
         return ""
     return rest
 
 
-def _ends_with_catalogue_numbers(text: str) -> bool:
-    """Whether a text ends with catalogue numbers after a comma, but for what's in brackets.
+def _ends_with_catalog_numbers(text: str) -> bool:
+    """Whether a text ends with catalog numbers after a comma, but for what's in brackets.
 
     As "Walzer, Op. 314 [Excerpt]" does.
     """
     head, comma, tail = _outside_brackets(text).rpartition(",")
-    return bool(comma and _WORD_RE.search(head)) and _is_catalogue_numbers(tail)
+    return bool(comma and _WORD_RE.search(head)) and _is_catalog_numbers(tail)
 
 
 def _after_brackets(text: str) -> str:
@@ -1879,16 +1879,16 @@ def _after_brackets(text: str) -> str:
 
 
 def _names_only(name: str, work_title: str) -> bool:
-    """Whether a name has no word but those of a work's title and of catalogue numbers.
+    """Whether a name has no word but those of a work's title and of catalog numbers.
 
     "op. 105" and "Dur" are in "Sinfonie Nr. 7 C-Dur, op. 105"; "M. 81" is
-    a catalogue number, however it's written: "M81" or "M 81", and "op.
+    a catalog number, however it's written: "M81" or "M 81", and "op.
     2/3" as well as "op. 2 no. 3", "op. 2 Nr. 3" or "op. 2 n° 3": the words
-    of catalogue numbers are those _catalogue_number_words reads as them.
+    of catalog numbers are those _catalog_number_words reads as them.
     """
     theirs = set(_folded_words(work_title))
     words = _name_words(name)
-    numbers = _catalogue_number_indexes(words)
+    numbers = _catalog_number_indexes(words)
     return all(
         word in theirs
         for i, name_word in enumerate(words)
@@ -2047,7 +2047,7 @@ def _has_part_number(text: str) -> bool:
 
     The "1." of "Sonate en Si Mineur 1. Lento Assai", or the "I." of
     "Wohltemperiertes Klavier I. Präludium". Not a number of the work's,
-    which follows "Nr." or a catalogue ("Sonate op. 1. Andante"), nor one in
+    which follows "Nr." or a catalog ("Sonate op. 1. Andante"), nor one in
     brackets.
     """
     for match in _NUMERAL_RE.finditer(text):
@@ -2095,7 +2095,7 @@ def _is_title(text: str, work_title: str) -> bool:
     """Whether a text, without what it has in brackets, is a work's title.
 
     It is when it includes the title's first word and has no word but the
-    title's and those of catalogue numbers (see _names_only): "Bolero
+    title's and those of catalog numbers (see _names_only): "Bolero
     (short version)" is "Boléro", and "Piano Sonata in B minor (excerpt)"
     is "Sonata for Piano in B minor, S. 178". "Prélude (Teil 1)" isn't the
     movement "Suite no. 1 in G major, BWV 1007: I. Prélude", though it has
@@ -2138,8 +2138,8 @@ def _only_brackets(text: str) -> bool:
 
     What's in brackets says something of the track, as its version or where
     it was recorded, rather than which part of the work it is, straight
-    after the work's title and its catalogue numbers, "Boléro, M. 81
-    (excerpt)" (see _without_catalogue_numbers), and after a separator that
+    after the work's title and its catalog numbers, "Boléro, M. 81
+    (excerpt)" (see _without_catalog_numbers), and after a separator that
     only a guess takes for the end of the work's title, "Beatles - (live)"
     (see _without_work).
     """
@@ -2198,7 +2198,7 @@ def _work_index(
 ) -> tuple[int, str | None]:
     """Which level of the paths, all from one top-level work, is the work.
 
-    The top-level work, unless a part of it has a catalogue number of its
+    The top-level work, unless a part of it has a catalog number of its
     own, one the works above it don't have, as each Prelude and Fugue of The
     Well-Tempered Clavier (BWV 846 and on) does but its books, or the acts of
     an opera, don't: the work is then the deepest such part, if every path
@@ -2217,7 +2217,7 @@ def _work_index(
     original = None
     for index in range(len(first) - 1, 0, -1):
         node = first[index]
-        if not _has_own_catalogue_number(node, first[:index]) or not all(
+        if not _has_own_catalog_number(node, first[:index]) or not all(
             index < len(path) and path[index].id == node.id for path in paths
         ):
             continue
@@ -2235,72 +2235,72 @@ def _work_index(
     return 0, original
 
 
-def _has_own_catalogue_number(node: Node, above: Sequence[Node]) -> bool:
-    theirs = {number for work in above for number in _catalogue_numbers(work.name)}
-    return any(number not in theirs for number in _catalogue_numbers(node.name))
+def _has_own_catalog_number(node: Node, above: Sequence[Node]) -> bool:
+    theirs = {number for work in above for number in _catalog_numbers(work.name)}
+    return any(number not in theirs for number in _catalog_numbers(node.name))
 
 
-def _catalogue_numbers(name: str) -> list[str]:
-    """The catalogue numbers in a work's name, lowercase and without dots.
+def _catalog_numbers(name: str) -> list[str]:
+    """The catalog numbers in a work's name, lowercase and without dots.
 
     "bwv 846" in "Prelude and Fugue no. 1 in C major, BWV 846", or "op 2 no
     4" in "Sonata da camera a trè in E minor, op. 2 no. 4"; none in "Book I"
     or "Act II".
     """
-    return [number for number, _ in _catalogue_number_words(_name_words(name))]
+    return [number for number, _ in _catalog_number_words(_name_words(name))]
 
 
-def _is_catalogue_numbers(text: str) -> bool:
-    """Whether a text has no word but those of catalogue numbers, each read once.
+def _is_catalog_numbers(text: str) -> bool:
+    """Whether a text has no word but those of catalog numbers, each read once.
 
     "op. 28, TrV 171" or "op. 2 no. 1" is. "op. 2 no. 1: 1" isn't, though
     each of its words is one of the number's: the last "1" is no part of
     the number, but the number of a section after it.
     """
     words = _name_words(text)
-    taken = _catalogue_number_indexes(words)
+    taken = _catalog_number_indexes(words)
     return bool(taken) and all(
         i in taken or not _WORD_RE.search(word) for i, word in enumerate(words)
     )
 
 
-def _catalogue_number_indexes(words: Sequence[str]) -> set[int]:
-    """Which of a name's words (see _name_words) are those of catalogue numbers."""
-    return {i for _, span in _catalogue_number_words(words) for i in span}
+def _catalog_number_indexes(words: Sequence[str]) -> set[int]:
+    """Which of a name's words (see _name_words) are those of catalog numbers."""
+    return {i for _, span in _catalog_number_words(words) for i in span}
 
 
 def _name_words(name: str) -> list[str]:
-    """A name's words, as _catalogue_numbers reads them: "op.", "2" and "no." in "op. 2 no. 4"."""
+    """A name's words, as _catalog_numbers reads them: "op.", "2" and "no." in "op. 2 no. 4"."""
     return [word for word in _NAME_SEPARATORS_RE.split(name) if word]
 
 
-def _catalogue_number_words(words: Sequence[str]) -> list[tuple[str, range]]:
-    """The catalogue numbers in a name's words (see _name_words), with the words each takes up.
+def _catalog_number_words(words: Sequence[str]) -> list[tuple[str, range]]:
+    """The catalog numbers in a name's words (see _name_words), with the words each takes up.
 
-    The numbers are given as _catalogue_numbers gives them.
+    The numbers are given as _catalog_numbers gives them.
     """
 
-    def catalogue(word: str) -> str | None:
+    def catalog(word: str) -> str | None:
         word = word.removesuffix(".").lower()
-        return word if word in _CATALOGUES else None
+        return word if word in _CATALOGS else None
 
-    def is_number(catalogue: str, number: str) -> bool:
+    def is_number(catalog: str, number: str) -> bool:
         number = number.rstrip(".:")
         return bool(
-            _CATALOGUE_NUM_RE.match(number)
-            or (catalogue in _ROMAN_CATALOGUES and _ROMAN_CATALOGUE_NUM_RE.match(number))
+            _CATALOG_NUM_RE.match(number)
+            or (catalog in _ROMAN_CATALOGS and _ROMAN_CATALOG_NUM_RE.match(number))
         )
 
     numbers = []
     for i, word in enumerate(words):
         following = words[i + 1] if i + 1 < len(words) else ""
-        found = catalogue(word)
+        found = catalog(word)
         if found and is_number(found, following):
             number, after = following, i + 2
         else:
             # Written as one word, as in "op.2" or "W389".
             split = next((j for j, char in enumerate(word) if not char.isalpha()), len(word))
-            found, number = catalogue(word[:split]), word[split:].removeprefix(".")
+            found, number = catalog(word[:split]), word[split:].removeprefix(".")
             if not found or not is_number(found, number):
                 continue
             after = i + 1
@@ -2459,7 +2459,7 @@ def _fold(text: str) -> str:
 def _numeral_value(numeral: str) -> int | None:
     if numeral.isdigit():
         return int(numeral)
-    # A single C, D, L or M is a letter, as in "C. Credo", or the catalogue
+    # A single C, D, L or M is a letter, as in "C. Credo", or the catalog
     # in Schubert's "D. 899" or Scarlatti's "L. 413", not 100, 500, 50 or 1000.
     if numeral in ("C", "D", "L", "M") or not _ROMAN_RE.match(numeral):
         return None

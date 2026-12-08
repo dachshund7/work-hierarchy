@@ -110,9 +110,9 @@ def load_standalone_with_file(picard_env, recording, path, tags=None):
     return t, file
 
 
-def cover(colour):
+def cover(color):
     """A cover of one pixel: Picard tells images apart by their data."""
-    palette = bytes([colour] * 3) + b"\xff\xff\xff"
+    palette = bytes([color] * 3) + b"\xff\xff\xff"
     pixel = b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
     return CoverArtImage(data=b"GIF89a\x01\x00\x01\x00\x80\x00\x00" + palette + pixel)
 
@@ -760,13 +760,13 @@ def test_stop_answers_each_lookup_in_progress_once(picard_env):
     answers = []
     store.request(AKT_I, lambda *args: answers.append(args))
     # Picard calls the handler with the cancellation, then the network
-    # manager says the cancelled reply finished.
+    # manager says the canceled reply finished.
     web.stop(in_progress=1)
 
     assert answers == [(AKT_I, None, picard_env.module.STOPPED)]
 
 
-def test_lookup_cancelled_without_an_answer_fails(picard_env, caplog):
+def test_lookup_canceled_without_an_answer_fails(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
     # Act I's transfer times out, on Qt 6.9 or earlier, while the other
@@ -781,11 +781,11 @@ def test_lookup_cancelled_without_an_answer_fails(picard_env, caplog):
         "Die Zauberflöte, K. 620: Akt I",
         "",
     )
-    assert any("cancelled without an answer" in record.getMessage() for record in caplog.records)
+    assert any("canceled without an answer" in record.getMessage() for record in caplog.records)
     assert plugin_errors(caplog) == []
 
 
-def test_lookup_cancelled_without_an_answer_fails_for_every_album(picard_env):
+def test_lookup_canceled_without_an_answer_fails_for_every_album(picard_env):
     web = picard_env.web
     albums = [start_album_load(load_fixture("zauberfloete")) for _ in range(2)]
     web.time_out(AKT_I)
@@ -808,7 +808,7 @@ def test_lookup_being_retried_is_not_failed(picard_env):
     assert track(album, 1, 2).metadata["movementtotal"] == "31"
 
 
-def test_cancelled_release_request_is_left_alone(picard_env, caplog):
+def test_canceled_release_request_is_left_alone(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
     # Picard cancels the release request of an album removed while loading.
@@ -819,12 +819,12 @@ def test_cancelled_release_request_is_left_alone(picard_env, caplog):
     assert plugin_errors(caplog) == []
 
 
-def test_another_plugins_cancelled_lookup_of_the_work_is_left_alone(picard_env, caplog):
+def test_another_plugins_canceled_lookup_of_the_work_is_left_alone(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
     requested = list(web.requested)
     # Another plugin's lookup of Act I, asking for other includes, is
-    # cancelled while the plugin's own is still queued.
+    # canceled while the plugin's own is still queued.
     url = request_url(f"/work/{AKT_I}", unencoded_queryargs={"inc": "work-rels"})
     web.manager.finished.emit(finished_reply(url))
 
@@ -836,7 +836,7 @@ def test_another_plugins_cancelled_lookup_of_the_work_is_left_alone(picard_env, 
     assert plugin_errors(caplog) == []
 
 
-def test_lookups_cancelled_as_picard_exits_are_left_alone(picard_env, caplog):
+def test_lookups_canceled_as_picard_exits_are_left_alone(picard_env, caplog):
     web = picard_env.web
     album = start_album_load(load_fixture("zauberfloete"))
     # Picard cancels every reply as it exits, without calling its handler.

@@ -103,10 +103,10 @@ def test_every_title_is_from_a_saved_work():
 def test_every_title_names_a_section_or_none(work_id):
     # A fetch adds the titles MusicBrainz's editors added, which need a
     # section here, and drops the ones they changed
-    fetched, labelled = set(fetched_recordings(work_id)), set(SECTIONS[work_id])
-    assert not fetched - labelled, f"Titles to add to real_titles.py: {sorted(fetched - labelled)}"
-    assert not labelled - fetched, f"Titles no longer fetched: {sorted(labelled - fetched)}"
-    assert set(NOW.get(work_id, {})) <= labelled
+    fetched, labeled = set(fetched_recordings(work_id)), set(SECTIONS[work_id])
+    assert not fetched - labeled, f"Titles to add to real_titles.py: {sorted(fetched - labeled)}"
+    assert not labeled - fetched, f"Titles no longer fetched: {sorted(labeled - fetched)}"
+    assert set(NOW.get(work_id, {})) <= labeled
 
 
 @pytest.mark.parametrize("work_id", sorted(SECTIONS))

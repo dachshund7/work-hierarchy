@@ -50,7 +50,7 @@ DROPPED = "dropped"
 WINDOW = 4
 
 #: What a work's lookup includes: the aliases of the work only, as those of
-#: its composers don't come with them. A cancelled reply asking for other
+#: its composers don't come with them. A canceled reply asking for other
 #: includes is another plugin's (see WorkStore._reply_finished).
 WORK_INC = "artist-rels+work-rels+aliases"
 
@@ -160,7 +160,7 @@ class WorkStore:
     def watch(self, api):
         """Start looking up works, and noticing lookups the web service drops.
 
-        Noticing cancelled ones at once relies on Picard's network manager,
+        Noticing canceled ones at once relies on Picard's network manager,
         which is internal: without it they're noticed later, by
         _requests_changed.
         """
@@ -172,7 +172,7 @@ class WorkStore:
             self._watching_replies = True
         except Exception:
             api.logger.warning(
-                "Lookups cancelled without an answer will be noticed late: %s",
+                "Lookups canceled without an answer will be noticed late: %s",
                 traceback.format_exc(),
             )
 
@@ -242,7 +242,7 @@ class WorkStore:
         work = None
         interrupted = None
         if error == QNetworkReply.NetworkError.OperationCanceledError:
-            # Picard only reports cancelled requests to their handlers when
+            # Picard only reports canceled requests to their handlers when
             # the user stops network requests.
             api.logger.info("Lookup of work %s was stopped", work_id)
             interrupted = STOPPED
@@ -257,10 +257,10 @@ class WorkStore:
         self._notify(api, work_id, work, interrupted)
 
     def _reply_finished(self, reply):
-        """Fail a lookup whose reply was cancelled without its handler being called.
+        """Fail a lookup whose reply was canceled without its handler being called.
 
         Qt 6.9 and earlier cancel a reply when its transfer times out (30
-        seconds without data, by default), and Picard drops cancelled
+        seconds without data, by default), and Picard drops canceled
         replies without calling their handlers, unless the user stopped
         network requests. Picard's own slot runs first, so a lookup still
         pending here got no answer, and would otherwise wait until Picard's
@@ -271,13 +271,13 @@ class WorkStore:
         shutdown.
 
         Only a reply asking for the work with the store's includes is taken
-        for its own: another plugin's lookup of the same work, cancelled,
+        for its own: another plugin's lookup of the same work, canceled,
         leaves the store's waiting for its answer. Picard keeps which
         request a reply was for to itself, so one identical to the store's
         can't be told apart.
 
         Every reply Picard gets comes here, so it returns at once unless the
-        reply was cancelled. It never raises, as Picard ends on an exception
+        reply was canceled. It never raises, as Picard ends on an exception
         in a slot.
         """
         api = self._api
@@ -296,7 +296,7 @@ class WorkStore:
             inc = QUrlQuery(url).queryItemValue("inc", QUrl.ComponentFormattingOption.FullyDecoded)
             if inc != WORK_INC:
                 return
-            api.logger.warning("Lookup of work %s was cancelled without an answer", work_id)
+            api.logger.warning("Lookup of work %s was canceled without an answer", work_id)
             self._notify(api, work_id, None)
         except Exception:
             api.logger.error("%s", traceback.format_exc())

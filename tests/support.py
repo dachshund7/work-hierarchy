@@ -39,7 +39,7 @@ def load_work(work_id: str) -> dict:
     return json.loads((WORKS / f"{work_id}.json").read_text(encoding="utf-8"))
 
 
-CANCELLED = QtNetwork.QNetworkReply.NetworkError.OperationCanceledError
+CANCELED = QtNetwork.QNetworkReply.NetworkError.OperationCanceledError
 
 
 def request_url(path: str, **kwargs) -> QtCore.QUrl:
@@ -48,7 +48,7 @@ def request_url(path: str, **kwargs) -> QtCore.QUrl:
     return WSRequest(method="GET", url=url, handler=print, **kwargs).url()
 
 
-def finished_reply(url: QtCore.QUrl | str, error=CANCELLED) -> MagicMock:
+def finished_reply(url: QtCore.QUrl | str, error=CANCELED) -> MagicMock:
     """A reply to a request for ``url``, or for a path on MusicBrainz, as Picard's network
     manager reports it finished."""
     if isinstance(url, str):

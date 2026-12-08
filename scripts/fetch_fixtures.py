@@ -67,7 +67,7 @@ WORKS = [
 # tests/fixtures/titles/, with the works each performs, for
 # tests/test_real_titles.py to read sections from their titles. Liszt's
 # sonata is also the work of the tracks of A Liszt Recital. Till
-# Eulenspiegel's titles add catalogue numbers its title lacks ("op. 28:
+# Eulenspiegel's titles add catalog numbers its title lacks ("op. 28:
 # Epilog"), and Introduction et allegro's title names its own sections. Most
 # partial recordings of Boléro and Bohemian Rhapsody are excerpts and live
 # versions, whose titles name no section ("Boléro (excerpt)", "Bohemian
