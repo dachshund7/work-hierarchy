@@ -620,6 +620,20 @@ def performances(
     return result
 
 
+def release_recordings(release: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
+    """The recordings of a release node's tracks, as Picard loads them.
+
+    A medium's pregap and data tracks are tracks in Picard too. Here rather
+    than with the plugin's processors, so that scripts/fetch_fixtures.py
+    fetches the works of the same recordings.
+    """
+    for medium in release.get("media", ()):
+        tracks = [medium.get("pregap"), *medium.get("tracks", ()), *medium.get("data-tracks", ())]
+        for track in tracks:
+            if track:
+                yield track["recording"]
+
+
 def recording_date(recording: Mapping[str, Any]) -> str | None:
     """When a recording node was made, from the dates of its relationships.
 

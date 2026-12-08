@@ -21,6 +21,7 @@ from .hierarchy import (
     apply_tags,
     main_names,
     performances,
+    release_recordings,
     resolve,
 )
 
@@ -489,7 +490,8 @@ def process_album(api, album, metadata, release_node):
     every level known, before later processors and the tagger scripts run.
     """
     recordings = [
-        performances(recording, _store.name_artist) for recording in _recordings(release_node)
+        performances(recording, _store.name_artist)
+        for recording in release_recordings(release_node)
     ]
     task_id = f"{api.plugin_id}_works_{uuid.uuid4().hex}"
     album_ref = weakref.ref(album)
@@ -522,15 +524,6 @@ def process_album(api, album, metadata, release_node):
             f"[{api.plugin_id}] Looking up parent works",
             plugin_id=api.plugin_id,
         )
-
-
-def _recordings(release_node):
-    """The recordings of a release's tracks, as Picard loads them."""
-    for medium in release_node.get("media", ()):
-        tracks = [medium.get("pregap"), *medium.get("tracks", ()), *medium.get("data-tracks", ())]
-        for track in tracks:
-            if track:
-                yield track["recording"]
 
 
 def process_track(api, track, metadata, track_node, release_node=None):

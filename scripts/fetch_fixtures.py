@@ -32,6 +32,7 @@ _spec.loader.exec_module(hierarchy)
 WorkInfo = hierarchy.WorkInfo
 WorkLink = hierarchy.WorkLink
 performances = hierarchy.performances
+release_recordings = hierarchy.release_recordings
 resolve = hierarchy.resolve
 
 RELEASES = {
@@ -242,14 +243,16 @@ def file_name(work_id: str) -> str:
     return f"{work_id}.json"
 
 
-def fetch_work(work_id: str, aliases: bool = False) -> WorkInfo:
+def fetch_work(work_id: str) -> WorkInfo:
     """Look up a work, save it, and return it as the plugin reads it.
 
-    Without its aliases unless asked, which the plugin's lookups have:
-    tests of aliases build their works inline. With them, only their
-    names, which are all the plugin reads of them.
+    The plugin's lookups give a work's aliases, but they're saved only for
+    a work in TITLE_WORKS, whose titles they help read, whatever needs it
+    first: tests of other aliases build their works inline. Only their
+    names are saved, which are all the plugin reads of them.
     """
     path = WORKS_DIR / file_name(work_id)
+    aliases = work_id in TITLE_WORKS
     inc = ["work-rels", "artist-rels", *(["aliases"] if aliases else [])]
     work = get(f"work/{work_id}", inc)
     saved = trim(work)
@@ -439,26 +442,23 @@ def main() -> None:
     TITLES_DIR.mkdir(exist_ok=True)
     works: dict[str, WorkInfo] = {}
 
-    # First, so that a release performing one of these works finds it with
-    # its aliases, as A Liszt Recital does Liszt's sonata, rather than look
-    # it up again without them
     for work_id in TITLE_WORKS:
         recordings = save_titles(TITLES_DIR / file_name(work_id), work_id, recordings_of(work_id))
-        work = WorkInfo.from_json(
-            next(
-                rel["work"]
+        # The ID if MusicBrainz has no partial recordings of it any more
+        title = next(
+            (
+                rel["work"]["title"]
                 for recording in recordings
                 for rel in recording["relations"]
                 if rel["work"]["id"] == work_id
-            )
+            ),
+            work_id,
         )
-        print(f"titles of {work.title}")
-        # The plugin looks a work up for its aliases when it's the work, but
-        # not a part of another, as each number of Die Zauberflöte is
-        if work.parent() is None:
-            works[work_id] = fetch_work(work_id, aliases=True)
-        # And the works the plugin needs for the titles it reads, those of
-        # the recordings of this work alone: a part's act and opera
+        print(f"titles of {title}")
+        # The works the plugin looks up for the titles it reads, those of the
+        # recordings of this work alone: the work itself when it's the work,
+        # for its aliases, but not a part of another, as each number of Die
+        # Zauberflöte is, whose act and opera are looked up instead
         look_up(
             (
                 recording
@@ -472,14 +472,13 @@ def main() -> None:
         release = trim(get(f"release/{release_id}", RELEASE_INC))
         save(FIXTURES / f"{name}.json", release)
         print(f"release {name}")
-        look_up(
-            (track["recording"] for medium in release["media"] for track in medium["tracks"]),
-            works,
-        )
+        look_up(release_recordings(release), works)
 
     print("works")
     for work_id in WORKS:
-        fetch_work(work_id)
+        # Not again if a release or a title needed it
+        if work_id not in works:
+            works[work_id] = fetch_work(work_id)
 
     PARTS_DIR.mkdir(exist_ok=True)
     for work_id in PART_WORKS:
