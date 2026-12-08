@@ -180,24 +180,31 @@ class WorkStore:
 
         Nothing would notice them dropped any more, so albums waiting for
         them could wait forever: they're failed even if Picard won't let go
-        of the slots, which then do nothing, as the store has no API.
+        of the slots, which then do nothing, as the store has no API. Each
+        slot is let go of on its own: one Picard keeps mustn't keep the
+        other, which enabling the plugin again would connect twice.
         """
         api = self._api
         if api is None:
             return
         self._api = None
-        watching_replies, self._watching_replies = self._watching_replies, False
+        web_service = api.web_service
         try:
-            web_service = api.web_service
             web_service.pending_requests_changed.disconnect(self._requests_changed)
-            if watching_replies:
-                web_service.manager.finished.disconnect(self._reply_finished)
         except Exception:
             api.logger.warning(
                 "Could not stop watching Picard's requests: %s", traceback.format_exc()
             )
-        for work_id in list(self._pending):
-            self._notify(api, work_id, None)
+        if self._watching_replies:
+            self._watching_replies = False
+            try:
+                web_service.manager.finished.disconnect(self._reply_finished)
+            except Exception:
+                api.logger.warning(
+                    "Could not stop watching Picard's replies: %s", traceback.format_exc()
+                )
+        for work_id, callbacks in self._take_pending():
+            self._call(api, callbacks, work_id, None)
 
     def request(self, work_id, callback):
         """Look up a work, then call ``callback(work_id, work, interrupted)``.
@@ -308,12 +315,30 @@ class WorkStore:
         api = self._api
         if api is None or not self._pending or api.web_service.num_pending_web_requests:
             return
-        for work_id in list(self._pending):
+        for work_id, callbacks in self._take_pending():
             api.logger.warning("Lookup of work %s got no response", work_id)
-            self._notify(api, work_id, None, DROPPED)
+            self._call(api, callbacks, work_id, None, DROPPED)
+
+    def _take_pending(self):
+        """Take every pending lookup from the store, to fail them all.
+
+        All of them before any is failed, as failing one can have an album
+        request the work it needs next, which another album may be waiting
+        for. An album of Die Zauberflöte waits for "Die Zauberflöte, K. 620:
+        Akt I", with Akt II to request next, while another album waits for
+        Akt II. When both lookups are dropped, failing Akt I has the first
+        album request Akt II. Had it joined the dropped lookup, still
+        pending, Akt II would have failed for that album too, without ever
+        being requested for it.
+        """
+        pending, self._pending = self._pending, {}
+        return pending.items()
 
     def _notify(self, api, work_id, work, interrupted=None):
-        for callback in self._pending.pop(work_id, []):
+        self._call(api, self._pending.pop(work_id, []), work_id, work, interrupted)
+
+    def _call(self, api, callbacks, work_id, work, interrupted=None):
+        for callback in callbacks:
             try:
                 callback(work_id, work, interrupted)
             except Exception:

@@ -659,6 +659,26 @@ def test_album_whose_lookup_got_no_response_requests_the_next(picard_env, monkey
     assert track(album, 2, 1).metadata["work"] == "Die Zauberflöte, K. 620"
 
 
+def test_album_requests_its_next_work_though_another_albums_lookup_of_it_got_no_response(
+    picard_env, monkeypatch
+):
+    web, module = picard_env.web, picard_env.module
+    monkeypatch.setattr(module, "WINDOW", 1)
+    album = start_album_load(load_fixture("zauberfloete"))
+    # Another album is waiting for Act II, which this one requests next.
+    answers = []
+    module._store.request(AKT_II, lambda *args: answers.append(args))
+    # Both dropped without their handlers being called
+    web.queue.clear()
+    web.pending_requests_changed.emit()
+
+    assert answers == [(AKT_II, None, module.DROPPED)]
+    assert web.requested == [AKT_I, AKT_II, AKT_II]
+    web.serve()
+    assert album.loaded
+    assert track(album, 2, 20).metadata["work"] == "Die Zauberflöte, K. 620"
+
+
 def test_works_looked_up_meanwhile_are_taken_from_the_cache(picard_env, monkeypatch):
     web, module = picard_env.web, picard_env.module
     monkeypatch.setattr(module, "WINDOW", 1)
@@ -859,6 +879,21 @@ def test_disabling_the_plugin_finishes_loading_albums_if_picard_keeps_the_slots(
     assert album.loaded
     assert not album.has_critical_tasks()
     assert any("Could not stop watching" in record.getMessage() for record in caplog.records)
+
+
+def test_disabling_the_plugin_lets_go_of_the_network_manager_if_picard_keeps_the_other_slot(
+    picard_env, monkeypatch
+):
+    web = picard_env.web
+    # A signal the plugin never connected to, so it can't let go of it
+    other = type(web)()
+    monkeypatch.setattr(web, "pending_requests_changed", other.pending_requests_changed)
+    assert web.manager.receivers(web.manager.finished) == 1
+
+    picard_env.module.disable()
+
+    # Or enabled again, the plugin would be called twice for each reply
+    assert web.manager.receivers(web.manager.finished) == 0
 
 
 def test_removed_album_that_is_gone(picard_env, caplog):
