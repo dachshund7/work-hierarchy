@@ -2,9 +2,12 @@
 
 Tags classical music with its work and movement structure from MusicBrainz:
 
-- **Any depth.** The plugin follows "part of" relationships up as far as they
-  go, so an opera number is tagged as opera → act → number, a mass section
-  as mass → section, and a symphony movement as symphony → movement.
+- **Every level.** The plugin follows "part of" relationships up as far as
+  they go, so an opera number is tagged as opera → act → number, a mass
+  section as mass → section, and a symphony movement as symphony →
+  movement. A path stops at twelve levels, as a guard against bad data; a
+  part of a number of the Matthäus-Passion is four levels down, counting
+  the Passion.
 - **Several movements in one track.** A track that performs, say, movements
   V and VI of a suite gets both, in the right order.
 - **Partial tracks and unlinked movements.** When a movement, or a work
