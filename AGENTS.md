@@ -98,20 +98,22 @@ standalone recording's lookups end at Stop too, and it's tagged with the
 levels found; an album's go on after a lookup dropped other than by Stop,
 or it would never finish loading (`AncestorLookup._received`).
 
-The plugin relies on some Picard internals: `picard.mbjson._translate_artist_node`
-(guarded, falling back to `main_names`), `album._pending_tasks`,
-`album._finalize_loading`, `web_service.manager` (guarded: without it,
-canceled lookups are only noticed once Picard is idle), `tagger.stopping`
-(read as false if missing) and `NonAlbumTrack.callback`, which Picard calls
-once a standalone recording's scripts have run (without it, their output is
-found by running them again). It calls `album.add_task` rather than
-`api.add_album_task` on purpose. The latter gives blocking tasks a 30 second
-timeout, which rate-limited lookups for a box set can exceed. When the pinned
-`picard` version changes, `tests/test_plugin.py` is what catches breakage,
-except where the fakes stand in for Picard. Check those in Picard's source:
-that `WebService.__init__` connects `manager.finished` to `_process_reply`,
-the order in which `MainWindow.stop_network_requests` stops, and that
-`Tagger.exit` sets `stopping` before the web service stops.
+The plugin relies on some Picard internals:
+`picard.mbjson._translate_artist_node` (guarded, falling back to `main_names`),
+`album._pending_tasks`, `album._finalize_loading`, `web_service.manager`
+(guarded: without it, canceled lookups are only noticed once Picard is idle),
+`tagger.stopping` (read as false if missing), `NonAlbumTrack.callback`, which
+Picard calls once a standalone recording's scripts have run (without it, their
+output is found by running them again), and the `session_restore` task an album
+has while Picard builds it from a saved session, with the options that say
+whether Picard loads it again after (`_reloaded_after_restore`). It calls
+`album.add_task` rather than `api.add_album_task` on purpose. The latter gives
+blocking tasks a 30 second timeout, which rate-limited lookups for a box set can
+exceed. When the pinned `picard` version changes, `tests/test_plugin.py` is what
+catches breakage, except where the fakes stand in for Picard. Check those in
+Picard's source: that `WebService.__init__` connects `manager.finished` to
+`_process_reply`, the order in which `MainWindow.stop_network_requests` stops,
+and that `Tagger.exit` sets `stopping` before the web service stops.
 
 ## Tests
 

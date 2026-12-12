@@ -364,11 +364,15 @@ class AncestorLookup:
     standalone recording has. When the user stops network requests, or a
     lookup is dropped without an answer, its lookups then end, and
     ``finished()`` is called with the works found.
+
+    Without ``requests``, it climbs through the cache alone, and a work
+    missing from it counts as failed.
     """
 
-    def __init__(self, api, store, recordings, finished, abandoned, loaded=False):
+    def __init__(self, api, store, recordings, finished, abandoned, loaded=False, requests=True):
         self.api = api
         self.store = store
+        self.requests = requests
         #: The performances of each recording. Each is resolved on its own,
         #: as which work is the work depends on the others in its track.
         self.recordings = recordings
@@ -422,7 +426,7 @@ class AncestorLookup:
                 found = self.store.works((work_id,))
                 if found:
                     self.works.update(found)
-                elif self.store.request(work_id, self._received):
+                elif self.requests and self.store.request(work_id, self._received):
                     self.waiting.add(work_id)
                 else:
                     self.failed.add(work_id)
@@ -510,7 +514,10 @@ def process_album(api, album, metadata, release_node):
             # requests ends, so a plugin's task has to do it.
             current._finalize_loading(None)
 
-    lookup = AncestorLookup(api, _store, recordings, finished, abandoned)
+    # An album Picard restores from a session and then loads again is
+    # tagged from the cache, and its works looked up when it's loaded again.
+    requests = not _reloaded_after_restore(album)
+    lookup = AncestorLookup(api, _store, recordings, finished, abandoned, requests=requests)
     _album_works[album] = lookup.works
     if not lookup.start():
         # Added directly rather than with api.add_album_task(), which gives
@@ -524,6 +531,25 @@ def process_album(api, album, metadata, release_node):
             f"[{api.plugin_id}] Looking up parent works",
             plugin_id=api.plugin_id,
         )
+
+
+def _reloaded_after_restore(album):
+    """Whether Picard is restoring the album from a session, and will load it again after.
+
+    Picard builds an album from the release a session saved while the
+    album has its "session_restore" task. It then loads the album again
+    from MusicBrainz, unless "Do not make MusicBrainz requests on restore"
+    is on (SessionLoader._build_context), but not while the album has a
+    task like the lookups', which would leave the album as the session
+    saved it. With the option on, the works are looked up all the same:
+    the session doesn't save them, and without them a number of Die
+    Zauberflöte would lose every level above "Die Zauberflöte, K. 620: Akt
+    I", the act the release gives as its parent.
+    """
+    if "session_restore" not in album._pending_tasks:
+        return False
+    setting = get_config().setting
+    return not (setting["session_include_mb_data"] and setting["session_no_mb_requests_on_load"])
 
 
 def process_track(api, track, metadata, track_node, release_node=None):

@@ -37,6 +37,9 @@ class FakeWebService(QtCore.QObject):
     def __init__(self) -> None:
         super().__init__()
         self.manager = FakeNetworkManager(self)
+        # Not logged in to MusicBrainz, which Album.load() asks
+        self.oauth_manager = MagicMock()
+        self.oauth_manager.is_authorized.return_value = False
         self.queue: list[tuple[str, Callable]] = []
         self.requested: list[str] = []
         self.calls: list[dict] = []

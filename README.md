@@ -822,6 +822,15 @@ still loads. Picard's Stop button stops the lookups too, and the albums still
 loading are shown as stopped, as with Picard's own requests, rather than as
 loaded with the hierarchy incomplete.
 
+When Picard restores a session saved with **Options → Advanced → Sessions →
+"Include MusicBrainz data in saved sessions"**, it builds each album from the
+release the session saved, then loads it again from MusicBrainz, and the plugin
+looks up the works then. With **"Do not make MusicBrainz requests on restore"**
+on, Picard doesn't load the album again, but the plugin still looks up its
+works, and the album waits for them. The session doesn't save them, and without
+them the numbers of the first act of Die Zauberflöte would be tagged with the
+act, "Die Zauberflöte, K. 620: Akt I", as their work.
+
 For standalone recordings ("non-album tracks"), Picard finishes loading before
 the lookups return. Once they arrive, the plugin tags the track, runs the tagger
 scripts on it again, as Picard does when loading, and updates its files, keeping

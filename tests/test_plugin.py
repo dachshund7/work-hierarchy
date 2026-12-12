@@ -13,6 +13,7 @@ from picard.coverart.image import CoverArtImage
 from picard.coverart.setters import CoverArtSetter, CoverArtSetterMode
 from picard.file import File
 from picard.metadata import Metadata, track_metadata_processors
+from picard.session.session_loader import AlbumManager
 from picard.track import NonAlbumTrack
 from picard.ui.metadatabox import apply_tag_values
 from picard.util.imagelist import ImageList
@@ -1001,6 +1002,69 @@ def test_cached_works_are_not_looked_up_again(picard_env):
     assert web.requested == []
     assert album.loaded
     assert track(album, 1, 4).metadata["movement"] == "Passepied I / Passepied II"
+
+
+def restore_album(picard_env, release, requests):
+    """Restore an album from a session that saved its release, as Picard does.
+
+    ``requests`` is whether Picard makes MusicBrainz requests on restore,
+    as it does with "Do not make MusicBrainz requests on restore" off.
+    """
+    settings = picard_env.settings
+    settings["session_include_mb_data"] = True
+    settings["session_no_mb_requests_on_load"] = not requests
+    # Picard adds the album to its albums, which start_album_load doesn't,
+    # and only then requests its cover art, which the fake doesn't serve
+    settings["save_images_to_tags"] = settings["save_images_to_files"] = False
+    albums = AlbumManager(picard_env.tagger, MagicMock())
+    albums.configure(suppress_network=not requests, saved_expanded_albums=None)
+    return albums.load_album_with_strategy(release["id"], release)
+
+
+def test_album_restored_from_a_session_is_loaded_again(picard_env):
+    web, mb_api = picard_env.web, picard_env.tagger.mb_api
+    album = restore_album(picard_env, load_fixture("zauberfloete"), requests=True)
+
+    # Built from the release the session saved, with the works in the
+    # cache, none, and then loaded again from MusicBrainz
+    assert web.requested == []
+    mb_api.get_release_by_id.assert_called_once()
+    assert mb_api.get_release_by_id.call_args.args[0] == album.id
+
+    album._release_request_finished(load_fixture("zauberfloete"), None, None)
+    assert web.requested
+    web.serve()
+
+    assert album.loaded
+    assert track(album, 1, 2).metadata["work"] == "Die Zauberflöte, K. 620"
+
+
+def test_album_restored_from_a_session_is_tagged_from_the_cache(picard_env):
+    web = picard_env.web
+    start_album_load(load_fixture("zauberfloete"))
+    web.serve()
+    web.requested.clear()
+
+    album = restore_album(picard_env, load_fixture("zauberfloete"), requests=True)
+
+    assert web.requested == []
+    picard_env.tagger.mb_api.get_release_by_id.assert_called_once()
+    # The tracks built from the session's release, until it's loaded again
+    assert track(album, 1, 2).metadata["work"] == "Die Zauberflöte, K. 620"
+
+
+def test_album_restored_without_requests_still_looks_up_its_works(picard_env):
+    web = picard_env.web
+    album = restore_album(picard_env, load_fixture("zauberfloete"), requests=False)
+
+    # The session saves the release, but not the works above its acts
+    picard_env.tagger.mb_api.get_release_by_id.assert_not_called()
+    assert AKT_I in web.requested
+    assert not album.loaded
+    web.serve()
+
+    assert album.loaded
+    assert track(album, 1, 2).metadata["work"] == "Die Zauberflöte, K. 620"
 
 
 def test_albums_read_only_their_own_works_from_the_cache(picard_env, monkeypatch):
