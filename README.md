@@ -822,14 +822,16 @@ still loads. Picard's Stop button stops the lookups too, and the albums still
 loading are shown as stopped, as with Picard's own requests, rather than as
 loaded with the hierarchy incomplete.
 
-For standalone recordings ("non-album tracks"), Picard finishes loading
-before the lookups return. Once they arrive, the plugin tags the track, runs
-the tagger scripts on it again, as Picard does when loading, and updates its
-files, keeping any tags changed in Picard meanwhile. Composers, writers and
-lyricists it inherited from the works known before the lookups are taken back
-first, as the works found may give it others, and its files keep their own
-credits, as they would on an album. If the lookups find nothing new, the
-track is left as it is. Picard's Stop button ends its lookups too, and it's
+For standalone recordings ("non-album tracks"), Picard finishes loading before
+the lookups return. Once they arrive, the plugin tags the track, runs the tagger
+scripts on it again, as Picard does when loading, and updates its files, keeping
+any tags changed in Picard meanwhile, on the track or on one of its files. Each
+file starts again from its own tags, as when it's added to the track, so it
+loses a tag a script set only because the lookups hadn't finished. Composers,
+writers and lyricists it inherited from the works known before the lookups are
+taken back first, as the works found may give it others, and its files keep
+their own credits, as they would on an album. If the lookups find nothing new,
+the track is left as it is. Picard's Stop button ends its lookups too, and it's
 tagged with the levels they found before it.
 
 ## Development

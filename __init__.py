@@ -645,13 +645,18 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
     one that sets the date it ran. That is still done if Picard didn't
     say when the scripts ran (``scripted`` is None).
 
-    The tags deleted when the track loaded, for want of what the lookups
-    found, were deleted from its files too, and Picard deletes a file's
-    deleted tags again whenever it updates the file: Die Zauberflöte's
-    "Akt I: No. 1 Introduktion" would never get its movementtotal, and a
-    file that had one would lose it when saved. Those the track has now
-    are no longer deleted from the files. One of them deleted from a file
-    in Picard meanwhile can't be told from the others, and comes back.
+    Each file starts again from its own tags, as when it's added to the
+    track, gets the track's, and keeps the tags changed in Picard on that
+    file alone (see _file_edits). Updated from the tags it has, as Picard
+    updates a file with "Clear existing tags" off, it would keep a tag a
+    script set only for want of what the lookups found: with
+    "$if($not(%movementtotal%),$set(comment,incomplete))", a file of Die
+    Zauberflöte's "Akt I: No. 1 Introduktion" would be saved "incomplete".
+    It would keep the tags deleted then too, as Picard deletes a file's
+    deleted tags again whenever it updates the file, so it would never get
+    its movementtotal, and one that had one would lose it when saved. One
+    of those deleted from a file in Picard meanwhile can't be told from the
+    others, and comes back.
 
     The credits inherited when the track loaded are taken back first (see
     _take_back_credits).
@@ -666,6 +671,8 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
         scripted = Metadata(track.orig_metadata)
         _run_scripts(track, scripted)
     changes = track.metadata.diff(scripted)
+    changed = {*changes.keys(), *changes.deleted_tags}
+    edits = [(file, _file_edits(track, file, changed)) for file in track.files]
     _take_back_credits(track, credits)
     write_tags(track.orig_metadata, segments)
     images = track.metadata.images
@@ -673,17 +680,50 @@ def _update_standalone_track(track, write_tags, segments, credits, scripted):
     track.metadata.images = images
     _run_scripts(track, track.metadata)
     track.metadata.update(changes)
-    found = {name for name in scripted.deleted_tags if name in track.metadata}
-    if track.files:
-        for file in track.files:
-            file.metadata.deleted_tags.difference_update(found)
-            # This updates the track's row too.
-            track.update_file_metadata(file)
-    else:
-        track.update()
+    for file, file_edits in edits:
+        _reset_file(file)
+        track.update_file_metadata(file)
+        file.metadata.update(file_edits)
+        file.update(signal=False)
+    track.update()
     album = track.album
     if album is not None:
         album.update(update_tracks=False)
+
+
+def _file_edits(track, file, changed):
+    """The tags changed in Picard on one file of a standalone recording alone.
+
+    They're those that differ from the tags Picard would give the file were
+    it added to the track now. Picard's metadata box changes a track's
+    files with the track, so a title edited on the track is in its files
+    too, and only one edited on a file alone differs. Picard gives a
+    standalone recording's files all the track's tags whenever it updates
+    them, so a title edited on one of two files of "Akt I: No. 1
+    Introduktion" would otherwise give way to the track's. The tags
+    ``changed`` on the track in Picard are left out: Picard gives the
+    track's change to every file, and a file without it, as when another
+    plugin changed the track alone, would otherwise keep its old value.
+
+    The file is left with the tags Picard would give it.
+    """
+    edited = Metadata(file.metadata)
+    _reset_file(file)
+    track.update_file_metadata(file)
+    edits = edited.diff(file.metadata)
+    for name in changed:
+        _remove(edits, name)
+    return edits
+
+
+def _reset_file(file):
+    """Give a file its own tags again, as Picard does when it leaves a track (Track.remove_file).
+
+    Its covers stay as they are, as the track gives them to it right after.
+    """
+    original = Metadata(file.orig_metadata)
+    original.images = file.metadata.images
+    file.copy_metadata(original, preserve_deleted=False)
 
 
 def _take_back_credits(track, credits):
@@ -703,11 +743,10 @@ def _take_back_credits(track, credits):
     their own, as they would on an album, where credits are never deleted:
     with "Clear existing tags" off, a file of that recording with a writer
     would otherwise lose it when saved, and so would any file added to the
-    track later. A credit deleted from one of the files in Picard meanwhile
-    stays deleted from it, as Picard keeps a file's deleted tags when it
-    updates the file. The plugin never deletes credits, so the deletion was
-    made in Picard: undone, a file of that recording with a writer would be
-    saved with it after all.
+    track later. The files start again from their own tags (see
+    _update_standalone_track), so the credit Picard copied over theirs is
+    gone from them too, unless it was deleted from one of them in Picard
+    meanwhile, an edit that file keeps (see _file_edits).
     """
     now = _credits(track.orig_metadata)
     for group, old, new, current in zip(CREDIT_TAGS, *credits, now, strict=True):
@@ -718,15 +757,6 @@ def _take_back_credits(track, credits):
                 track.orig_metadata[name] = values
             else:
                 _remove(track.orig_metadata, name)
-                # Picard copied the credit to the files, over their own
-                for file in track.files:
-                    if name in file.metadata.deleted_tags:
-                        # Deleted from the file in Picard meanwhile
-                        continue
-                    if file.orig_metadata.getall(name):
-                        file.metadata[name] = file.orig_metadata.getall(name)
-                    else:
-                        _remove(file.metadata, name)
 
 
 def _remove(metadata, name):

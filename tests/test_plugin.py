@@ -14,6 +14,7 @@ from picard.coverart.setters import CoverArtSetter, CoverArtSetterMode
 from picard.file import File
 from picard.metadata import Metadata, track_metadata_processors
 from picard.track import NonAlbumTrack
+from picard.ui.metadatabox import apply_tag_values
 from picard.util.imagelist import ImageList
 from PyQt6 import QtNetwork
 from support import (
@@ -87,6 +88,7 @@ def load_standalone(picard_env, recording):
     t = standalone_track(picard_env, recording)
     file = MagicMock()
     file.metadata = Metadata()
+    file.orig_metadata = Metadata()
     t.files.append(file)
     t._parse_recording(recording)
     return t, file
@@ -1250,9 +1252,10 @@ def test_standalone_recording_strips_whitespace_as_picard_3_0_5_does(picard_env,
 
     picard_env.web.serve()
 
-    # The scripts run again on the new tags, then Picard runs them for the
-    # file, which it doesn't strip.
-    assert stripped == [True, False]
+    # Picard runs them for the file, to tell its edits, then they run again
+    # on the new tags, and Picard runs them for the file again. It doesn't
+    # strip the file's.
+    assert stripped == [False, True, False]
     assert t.metadata["work"] == "Die Zauberflöte, K. 620"
 
 
@@ -1580,6 +1583,58 @@ def test_standalone_recording_files_keep_their_own_covers(picard_env, tmp_path):
     assert not t.metadata.images
     assert [list(file.metadata.images) for file in files] == [[], []]
     assert set(t.orig_metadata.images) == set(covers)
+
+
+@pytest.mark.parametrize("clear_existing_tags", [False, True])
+def test_standalone_recording_files_keep_their_own_edits(picard_env, tmp_path, clear_existing_tags):
+    picard_env.settings["clear_existing_tags"] = clear_existing_tags
+    t, files, covers = load_standalone_with_covers(picard_env, zauberfloete_recording(), tmp_path)
+    title, artist = t.metadata["title"], t.metadata["artist"]
+    assert artist
+    # Edited on one file alone, as when it's selected in Picard, not the track
+    list(apply_tag_values([files[0]], "title", ["Zu Hilfe! Zu Hilfe!"]))
+    list(apply_tag_values([files[1]], "artist", []))
+    # Edited on the track, which Picard's metadata box changes with its files
+    list(apply_tag_values([t, *files], "comment", ["Edited in Picard"]))
+
+    picard_env.web.serve()
+
+    assert t.metadata["title"] == title
+    assert [file.metadata["title"] for file in files] == ["Zu Hilfe! Zu Hilfe!", title]
+    assert [file.metadata["artist"] for file in files] == [artist, ""]
+    assert "artist" in files[1].metadata.deleted_tags
+    for item in (t, *files):
+        assert item.metadata["movementtotal"] == "31"
+        assert item.metadata["comment"] == "Edited in Picard"
+    assert [list(file.metadata.images) for file in files] == [[], []]
+    assert set(t.orig_metadata.images) == set(covers)
+
+
+@pytest.mark.parametrize(
+    ("own", "edited", "expected"),
+    [
+        (None, None, ""),
+        ("From the file", None, "From the file"),
+        (None, "Edited in Picard", "Edited in Picard"),
+    ],
+)
+def test_standalone_recording_files_lose_tags_scripts_set_for_want_of_its_lookups(
+    picard_env, tmp_path, own, edited, expected
+):
+    # Picard updates a file from the tags it has, not its own
+    picard_env.settings["clear_existing_tags"] = False
+    enable_script(picard_env.settings, "$if($not(%movementtotal%),$set(comment,incomplete))")
+    t, file = load_standalone_with_file(
+        picard_env, zauberfloete_recording(), tmp_path / "track.flac", own and {"comment": own}
+    )
+    assert file.metadata["comment"] == "incomplete"
+    if edited:
+        list(apply_tag_values([file], "comment", [edited]))
+
+    picard_env.web.serve()
+
+    assert (t.metadata["movementtotal"], t.metadata["comment"]) == ("31", "")
+    assert file.metadata["comment"] == expected
 
 
 def test_standalone_recording_keeps_the_cover_added_while_looking_up(picard_env, tmp_path):
