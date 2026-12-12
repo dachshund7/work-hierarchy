@@ -565,6 +565,9 @@ def test_cycles_stop_the_climb():
     resolution = resolve(performed(a), {"a": a, "b": b})
     assert [node.id for node in resolution.segments[0].path] == ["b", "a"]
     assert resolution.unknown == frozenset()
+    # Each is the other's ancestor, so neither is taken for the other's part
+    resolution = resolve(performed(a, b), {"a": a, "b": b})
+    assert [[node.id for node in s.path] for s in resolution.segments] == [["b", "a"], ["a", "b"]]
 
 
 # "50/50" (2011), a soundtrack that lists the songs the film uses, and three

@@ -140,7 +140,8 @@ these tags and variables.
   song, gets `work` and no movement tags.
 - **A work and one of its parts.** A recording linked to both a work and
   one of its parts, an editing mistake that does occur on MusicBrainz, is
-  taken as a performance of the part.
+  taken as a performance of the part. When each of the two is a part of the
+  other, through a loop of relationships, it performs both.
 - **No works.** When a recording has no works, and its title doesn't name a
   movement as [Unlinked movements](#unlinked-movements) describes, the
   movement tags, `work_hierarchy` and `_workid` are deleted, and `work` is

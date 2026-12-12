@@ -794,9 +794,18 @@ def resolve(
         segments.append(Segment(path, performance.attributes))
 
     # A recording linked to both a work and one of its parts (an editing
-    # mistake that does occur) is a performance of the part.
-    ancestors = {node.id for segment in segments for node in segment.path[:-1]}
-    segments = [segment for segment in segments if segment.performed.id not in ancestors]
+    # mistake that does occur) is a performance of the part. Two works each
+    # above the other, through a cycle of "part of" relationships, are both
+    # kept, as neither is the part.
+    above = {segment.performed.id: {node.id for node in segment.path[:-1]} for segment in segments}
+    segments = [
+        segment
+        for segment in segments
+        if not any(
+            segment.performed.id in ancestors and work_id not in above[segment.performed.id]
+            for work_id, ancestors in above.items()
+        )
+    ]
 
     # The recording-work relationships are unordered, so order by position in
     # the parent works, keeping separate top-level works in web service order.
